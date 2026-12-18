@@ -88,6 +88,26 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  if (req.url && req.url.startsWith('/engine/')) {
+    const rel = decodeURIComponent(req.url.slice('/engine/'.length)).replace(/^\/+/, '');
+    const engDir = path.join(__dirname, 'engine');
+    const filePath = path.resolve(engDir, rel);
+    if (!filePath.startsWith(engDir + path.sep)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden');
+      return;
+    }
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Engine module not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(data);
+    });
+    return;
+  }
   if (req.url && req.url.startsWith('/textures/')) {
     const rel = decodeURIComponent(req.url.slice('/textures/'.length)).replace(/^\/+/, '');
     const texDir = path.join(__dirname, 'textures');
