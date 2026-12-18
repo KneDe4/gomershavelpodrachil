@@ -155,10 +155,12 @@
 
             <div class="group-box">
                 <div class="group-title">Траектория тряски (3D-линия по точкам)</div>
-                <div style="display:flex;gap:4px;margin-bottom:6px;">
+                <div style="display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap;">
                     <button id="btn-add-path-pt" class="btn">+ Точка пути</button>
                     <button id="btn-del-path-pt" class="btn">🗑 Точка</button>
+                    <button id="btn-bind-path" class="btn green">📌 Привязать к выбранному</button>
                 </div>
+                <div style="font-size:11px;color:#86efac;margin-bottom:6px;">Привязано к: <b id="path-target-name">Вся модель</b></div>
                 <div id="path-pts-list" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;"></div>
                 <div class="row"><label>Время в точке (с)</label><input id="path-pt-dur" type="number" min="0.05" max="5" step="0.05" value="0.25"></div>
                 <div class="row"><label>Скорость</label><input id="shake-speed" type="range" min="1" max="25" step="0.5" value="12"><span id="val-speed">12</span></div>
@@ -365,9 +367,38 @@ function updateTrigger() {
 ['trig-x', 'trig-y', 'trig-z', 'trig-r'].forEach((id) => document.getElementById(id).oninput = updateTrigger);
 updateTrigger();
 
+let pathFolderOpen = true;
 function renderOutliner() {
     const list = document.getElementById('outliner-list');
     list.innerHTML = '';
+
+    // Зелёная папка траектории с точками
+    const folderHdr = document.createElement('div');
+    folderHdr.className = 'outliner-item';
+    folderHdr.style.color = '#4ade80';
+    folderHdr.style.fontWeight = '700';
+    folderHdr.innerHTML = `<span>${pathFolderOpen ? '📂' : '📁'} Траектория (${pathPoints.length})</span>`;
+    folderHdr.onclick = () => { pathFolderOpen = !pathFolderOpen; renderOutliner(); };
+    list.appendChild(folderHdr);
+
+    if (pathFolderOpen && typeof pathPoints !== 'undefined') {
+        pathPoints.forEach((pt, idx) => {
+            const pDiv = document.createElement('div');
+            pDiv.className = 'outliner-item' + (transform.object === pt.mesh ? ' selected' : '');
+            pDiv.style.paddingLeft = '22px';
+            pDiv.style.color = '#86efac';
+            pDiv.textContent = `• Точка ${idx + 1}`;
+            pDiv.onclick = () => {
+                activePathIdx = idx;
+                document.getElementById('path-pt-dur').value = pt.dur;
+                transform.attach(pt.mesh);
+                rebuildPathVisuals();
+                renderOutliner();
+            };
+            list.appendChild(pDiv);
+        });
+    }
+
     parts.forEach((p) => {
         const div = document.createElement('div');
         div.className = 'outliner-item' + (selectedPart === p.mesh ? ' selected' : '');
@@ -653,6 +684,20 @@ const pathPoints = [
     { pos: new THREE.Vector3(0, 0.9, 0), dur: 0.25, mesh: null }
 ];
 let activePathIdx = 0;
+let pathTargetObj = characterRoot;
+let pathTargetBasePos = characterRoot.position.clone();
+
+document.getElementById('btn-bind-path').onclick = () => {
+    if (selectedPart) {
+        pathTargetObj = selectedPart;
+        pathTargetBasePos = selectedPart.position.clone();
+        document.getElementById('path-target-name').textContent = selectedPart.userData.partName || 'Объект';
+    } else {
+        pathTargetObj = characterRoot;
+        pathTargetBasePos = new THREE.Vector3(0, 0.9, 0);
+        document.getElementById('path-target-name').textContent = 'Вся модель';
+    }
+};
 
 function rebuildPathVisuals() {
     pathPoints.forEach((pt, idx) => {
@@ -757,7 +802,13 @@ function animate(now) {
         const pA = pathPoints[segIdx];
         const pB = pathPoints[(segIdx + 1) % pathPoints.length];
         const alpha = Math.min(1, t / Math.max(0.05, pA.dur));
-        characterRoot.position.lerpVectors(pA.pos, pB.pos, alpha);
+        const target = pathTargetObj || characterRoot;
+        if (target === characterRoot) {
+            target.position.lerpVectors(pA.pos, pB.pos, alpha);
+        } else {
+            const offset = new THREE.Vector3().lerpVectors(pA.pos, pB.pos, alpha).sub(pathPoints[0].pos);
+            target.position.copy(pathTargetBasePos).add(offset);
+        }
 
         shakePhase += dt * parseFloat(document.getElementById('shake-speed').value);
         parts.forEach((p) => {
