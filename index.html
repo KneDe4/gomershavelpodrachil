@@ -5616,13 +5616,15 @@
                     originalToggleCarryEntity();
                     if(mp.connected && carriedEntity) carriedEntity.netCarriedBy=mp.playerId;
                 };
+                const offlineBlockChanges = new Map();
                 const originalSetBlockData=setBlockData;
                 const originalRemoveBlockData=removeBlockData;
-                setBlockData=function(x,y,z,type){originalSetBlockData(x,y,z,type);if(mp.connected)mpBroadcast({type:'world',action:'set',x,y,z,block:type});};
+                setBlockData=function(x,y,z,type){originalSetBlockData(x,y,z,type);offlineBlockChanges.set(keyOf(x,y,z),type);if(mp.connected)mpBroadcast({type:'world',action:'set',x,y,z,block:type});};
                 removeBlockData=function(x,y,z){
                     const prevType = worldMap.get(keyOf(x, y, z));
                     console.warn(`[BREAK] Ломаем блок (${x}, ${y}, ${z}) тип: ${prevType}, worldMap.size: ${worldMap.size}`);
                     originalRemoveBlockData(x,y,z);
+                    offlineBlockChanges.set(keyOf(x,y,z),null);
                     // Ленивая генерация подземных блоков только вокруг выкопанного блока
                     [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]].forEach(([dx, dy, dz]) => {
                         const nx = x + dx, ny = y + dy, nz = z + dz;
@@ -5660,6 +5662,7 @@
                 window.resetOfflineWorld = () => {
                     worldMap.clear();
                     generatedChunks.clear();
+                    offlineBlockChanges.clear();
                     player.pos.set(0, 4.5, 0);
                     player.vel.set(0, 0, 0);
                     player.yaw = 0;
@@ -5670,13 +5673,17 @@
                 window.exportOfflineWorldState = () => ({
                     playerPos: [player.pos.x, player.pos.y, player.pos.z],
                     playerYaw: player.yaw,
-                    blocks: Array.from(worldMap.entries())
+                    changes: Array.from(offlineBlockChanges.entries())
                 });
                 window.importOfflineWorldState = (wData) => {
                     if (!wData) return;
-                    if (Array.isArray(wData.blocks) && wData.blocks.length > 0) {
-                        worldMap.clear();
-                        wData.blocks.forEach(([k, v]) => worldMap.set(k, v));
+                    window.resetOfflineWorld();
+                    if (Array.isArray(wData.changes)) {
+                        wData.changes.forEach(([k, v]) => {
+                            offlineBlockChanges.set(k, v);
+                            if (v === null) worldMap.delete(k);
+                            else worldMap.set(k, v);
+                        });
                         worldDirty = true;
                     }
                     if (Array.isArray(wData.playerPos) && wData.playerPos.length === 3) {
@@ -6944,7 +6951,7 @@
                 const st = window.exportOfflineWorldState();
                 worlds[idx].playerPos = st.playerPos;
                 worlds[idx].playerYaw = st.playerYaw;
-                worlds[idx].blocks = st.blocks;
+                worlds[idx].changes = st.changes;
                 worlds[idx].updatedAt = Date.now();
                 setSavedWorlds(worlds);
             }
@@ -6962,7 +6969,7 @@
                 }
                 if (typeof window.bootGameEngine === 'function') {
                     window.bootGameEngine(() => {
-                        if (worldObj.blocks && typeof window.importOfflineWorldState === 'function') {
+                        if ((worldObj.changes || worldObj.blocks) && typeof window.importOfflineWorldState === 'function') {
                             window.importOfflineWorldState(worldObj);
                         } else if (typeof window.resetOfflineWorld === 'function') {
                             window.resetOfflineWorld();
