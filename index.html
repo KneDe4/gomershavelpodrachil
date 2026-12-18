@@ -144,12 +144,6 @@
         .boombox-note-3 { animation: noteFloat 1.9s ease-out 1.2s infinite; }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/loaders/GLTFLoader.js"></script>
-    <script type="module">
-        import { AudioManager, WorldStorage, createOptimizedRenderer, voxelKey, getTerrainHeightAt } from './engine/index.js';
-        window.EngineModules = { AudioManager, WorldStorage, createOptimizedRenderer, voxelKey, getTerrainHeightAt };
-        window.engineAudio = new AudioManager();
-        window.engineStorage = new WorldStorage();
-    </script>
 </head>
 <body>
     <!-- Чёрный экран-интро BananaTeam -->
