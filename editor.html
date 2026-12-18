@@ -168,6 +168,33 @@
             </div>
 
             <div class="group-box">
+                <div class="group-title">Грудь и Попа (размер и виды тряски)</div>
+                <div class="row"><label>Размер груди</label><input id="bust-size" type="range" min="0.5" max="2.2" step="0.05" value="1.0"></div>
+                <div class="row">
+                    <label>Деформация груди</label>
+                    <select id="bust-style" style="width:130px;">
+                        <option value="spring">Пружина Y</option>
+                        <option value="wave">Волна X+Z</option>
+                        <option value="squash">Сжатие/растяж.</option>
+                        <option value="bounce">Резкий подброс</option>
+                    </select>
+                </div>
+                <div class="row"><label>Тряска груди</label><input id="bust-jiggle" type="range" min="0" max="2.5" step="0.1" value="1.0"></div>
+                <hr style="border:0;border-top:1px solid #353945;margin:6px 0;">
+                <div class="row"><label>Размер попы</label><input id="butt-size" type="range" min="0.5" max="2.2" step="0.05" value="1.0"></div>
+                <div class="row">
+                    <label>Тряска попы</label>
+                    <select id="butt-style" style="width:130px;">
+                        <option value="slap">Шлепок / Волна</option>
+                        <option value="ud">Вверх-вниз</option>
+                        <option value="side">В стороны</option>
+                        <option value="impact">Ударное сжатие</option>
+                    </select>
+                </div>
+                <div class="row"><label>Сила попы</label><input id="butt-jiggle" type="range" min="0" max="2.5" step="0.1" value="1.0"></div>
+            </div>
+
+            <div class="group-box">
                 <div class="group-title">Триггер 3-й руки (сфера)</div>
                 <div class="row"><label>X</label><input id="trig-x" type="number" step="0.02" value="0"><label>Y</label><input id="trig-y" type="number" step="0.02" value="-0.06"></div>
                 <div class="row"><label>Z</label><input id="trig-z" type="number" step="0.02" value="-0.15"><label>R</label><input id="trig-r" type="number" step="0.02" value="0.25"></div>
@@ -811,14 +838,43 @@ function animate(now) {
         }
 
         shakePhase += dt * parseFloat(document.getElementById('shake-speed').value);
+        const bustSz = parseFloat(document.getElementById('bust-size').value);
+        const bustJig = parseFloat(document.getElementById('bust-jiggle').value);
+        const bustSt = document.getElementById('bust-style').value;
+        const buttSz = parseFloat(document.getElementById('butt-size').value);
+        const buttJig = parseFloat(document.getElementById('butt-jiggle').value);
+        const buttSt = document.getElementById('butt-style').value;
+
         parts.forEach((p) => {
-            if (p.mesh.userData.roles && (p.mesh.userData.roles.has('bust') || p.mesh.userData.roles.has('butt') || p.mesh.userData.roles.has('waist'))) {
-                const j = 1 + Math.sin(shakePhase - 0.5) * amp * 0.9;
-                p.mesh.scale.y = p.mesh.userData.baseScale.y * j;
+            if (!p.mesh.userData.roles) return;
+            const bs = p.mesh.userData.baseScale;
+            if (p.mesh.userData.roles.has('bust')) {
+                const w = Math.sin(shakePhase - 0.45) * amp * bustJig;
+                if (bustSt === 'spring') p.mesh.scale.set(bs.x * bustSz, bs.y * bustSz * (1 + w * 1.1), bs.z * bustSz);
+                else if (bustSt === 'wave') p.mesh.scale.set(bs.x * bustSz * (1 + w * 0.7), bs.y * bustSz, bs.z * bustSz * (1 - w * 0.7));
+                else if (bustSt === 'squash') p.mesh.scale.set(bs.x * bustSz * (1 - w * 0.6), bs.y * bustSz * (1 + w * 1.2), bs.z * bustSz * (1 - w * 0.6));
+                else p.mesh.scale.set(bs.x * bustSz, bs.y * bustSz * (1 + Math.abs(w) * 1.3), bs.z * bustSz);
+            } else if (p.mesh.userData.roles.has('butt')) {
+                const w = Math.sin(shakePhase - 0.65) * amp * buttJig;
+                if (buttSt === 'slap') p.mesh.scale.set(bs.x * buttSz * (1 + w * 0.6), bs.y * buttSz * (1 - w * 0.8), bs.z * buttSz * (1 + w * 0.9));
+                else if (buttSt === 'ud') p.mesh.scale.set(bs.x * buttSz, bs.y * buttSz * (1 + w * 1.1), bs.z * buttSz);
+                else if (buttSt === 'side') p.mesh.scale.set(bs.x * buttSz * (1 + w * 1.1), bs.y * buttSz, bs.z * buttSz);
+                else p.mesh.scale.set(bs.x * buttSz * (1 + Math.abs(w) * 0.8), bs.y * buttSz * (1 - Math.abs(w) * 0.7), bs.z * buttSz * (1 + Math.abs(w) * 0.9));
+            } else if (p.mesh.userData.roles.has('waist')) {
+                const w = Math.sin(shakePhase - 0.35) * amp;
+                p.mesh.scale.set(bs.x, bs.y * (1 + w * 0.6), bs.z);
             }
         });
     } else {
         characterRoot.position.set(0, 0.9, 0);
+        const bustSz = parseFloat(document.getElementById('bust-size').value);
+        const buttSz = parseFloat(document.getElementById('butt-size').value);
+        parts.forEach((p) => {
+            if (!p.mesh.userData.roles) return;
+            const bs = p.mesh.userData.baseScale;
+            if (p.mesh.userData.roles.has('bust')) p.mesh.scale.copy(bs).multiplyScalar(bustSz);
+            else if (p.mesh.userData.roles.has('butt')) p.mesh.scale.copy(bs).multiplyScalar(buttSz);
+        });
     }
 
     orbit.update();
