@@ -101,10 +101,9 @@
     <div class="topbar">
         <div style="display:flex;align-items:center;gap:10px;">
             <span style="font-weight:800;color:#f59e0b;letter-spacing:0.04em;">BLENDER 3D РЕДАКТОР</span>
-            <select id="preset-select" style="width:165px;">
-                <option value="default">Пресет: Девушка (стандарт)</option>
-                <option value="curvy">Пресет: Пышная</option>
-                <option value="slim">Пресет: Изящная</option>
+            <select id="preset-select" style="width:200px;">
+                <option value="miku">Персонаж: Мику (полный)</option>
+                <option value="bald">Персонаж: Лысый мужик</option>
             </select>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
@@ -124,6 +123,8 @@
             <button class="btn" data-add="box">+ Куб</button>
             <button class="btn" data-add="cylinder">+ Цилиндр</button>
             <button class="btn" data-add="cone">+ Конус</button>
+            <button id="btn-add-group" class="btn">+ Группа</button>
+            <button id="btn-join-group" class="btn">↳ В группу</button>
             <button id="btn-import-model" class="btn">+ .OBJ/.GLB</button>
             <input id="file-import-model" type="file" accept=".obj,.glb,.gltf" style="display:none;">
         </div>
@@ -241,75 +242,111 @@ scene.add(characterRoot);
 const parts = [];
 let selectedPart = null;
 
-function addPart(name, mesh, roles = []) {
+function addPart(name, mesh, roles = [], parent = characterRoot) {
     mesh.userData.partName = name;
     mesh.userData.roles = new Set(roles);
     mesh.userData.baseScale = mesh.scale.clone();
     mesh.userData.basePos = mesh.position.clone();
-    characterRoot.add(mesh);
-    parts.push({ name, mesh });
+    parent.add(mesh);
+    parts.push({ name, mesh, parent });
     return mesh;
 }
 
 const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.05 });
 
-function buildBaseCharacter() {
+function buildCharacterPreset(preset = 'miku') {
     parts.length = 0;
     while (characterRoot.children.length) characterRoot.remove(characterRoot.children[0]);
+    characterRoot.add(triggerSphere);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 18), mat('#fecdd3'));
-    head.position.set(0, 0.56, 0);
-    addPart('Голова', head);
+    if (preset === 'bald') {
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 0.56, 0);
+        addPart('Группа: Голова', headGroup);
+        addPart('Лысая голова', new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 18), mat('#f5cba7')), [], headGroup);
+        const lEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), mat('#111827')); lEye.position.set(0.065, 0.02, 0.17);
+        const rEye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), mat('#111827')); rEye.position.set(-0.065, 0.02, 0.17);
+        addPart('Глаз Л', lEye, [], headGroup);
+        addPart('Глаз П', rEye, [], headGroup);
 
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.46, 20), mat('#f472b6'));
-    torso.position.set(0, 0.18, 0);
-    addPart('Торс', torso);
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 0.54, 20), mat('#334155'));
+        torso.position.set(0, 0.14, 0);
+        addPart('Торс (футболка)', torso);
 
-    const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.14, 20), mat('#fbcfe8'));
-    waist.position.set(0, -0.08, 0);
-    addPart('Талия', waist, ['waist']);
+        const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.18, 20), mat('#1e293b'));
+        hips.position.set(0, -0.20, 0);
+        addPart('Таз (штаны)', hips, ['butt']);
 
-    const hips = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), mat('#ec4899'));
-    hips.scale.set(1.1, 0.85, 0.95);
-    hips.position.set(0, -0.22, 0);
-    addPart('Бёдра', hips, ['butt']);
+        const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.052, 0.52, 16), mat('#f5cba7')); lArm.position.set(0.27, 0.12, 0);
+        const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.052, 0.52, 16), mat('#f5cba7')); rArm.position.set(-0.27, 0.12, 0);
+        addPart('Рука Л', lArm); addPart('Рука П', rArm);
 
-    const lBreast = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 16), mat('#fecdd3'));
-    lBreast.position.set(0.09, 0.24, 0.14);
-    addPart('Грудь Л', lBreast, ['bust']);
+        const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.068, 0.60, 16), mat('#1e293b')); lLeg.position.set(0.105, -0.58, 0);
+        const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.068, 0.60, 16), mat('#1e293b')); rLeg.position.set(-0.105, -0.58, 0);
+        addPart('Нога Л', lLeg); addPart('Нога П', rLeg);
 
-    const rBreast = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 16), mat('#fecdd3'));
-    rBreast.position.set(-0.09, 0.24, 0.14);
-    addPart('Грудь П', rBreast, ['bust']);
+        const thirdArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.56, 16), mat('#f472b6'));
+        thirdArm.rotation.x = Math.PI * 0.5;
+        thirdArm.position.set(0, -0.18, 0.36);
+        addPart('3-я рука', thirdArm);
+    } else {
+        // Полная Мику из игры
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 0.56, 0);
+        addPart('Группа: Голова Мику', headGroup);
 
-    const lButt = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), mat('#fecdd3'));
-    lButt.position.set(0.085, -0.25, -0.13);
-    addPart('Попа Л', lButt, ['butt']);
+        addPart('Голова', new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 18), mat('#ffe4e6')), [], headGroup);
+        const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.58), mat('#2dd4bf'));
+        hairCap.position.set(0, 0.02, -0.01);
+        addPart('Волосы', hairCap, [], headGroup);
 
-    const rButt = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), mat('#fecdd3'));
-    rButt.position.set(-0.085, -0.25, -0.13);
-    addPart('Попа П', rButt, ['butt']);
+        const tailL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.022, 0.62, 14), mat('#14b8a6'));
+        tailL.position.set(0.21, -0.18, -0.05); tailL.rotation.z = 0.22;
+        const tailR = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.022, 0.62, 14), mat('#14b8a6'));
+        tailR.position.set(-0.21, -0.18, -0.05); tailR.rotation.z = -0.22;
+        addPart('Хвост Л', tailL, [], headGroup);
+        addPart('Хвост П', tailR, [], headGroup);
 
-    const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.48, 16), mat('#fecdd3'));
-    lArm.position.set(0.24, 0.14, 0);
-    addPart('Рука Л', lArm);
+        const lEye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), mat('#0f766e')); lEye.position.set(0.062, 0.01, 0.165);
+        const rEye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), mat('#0f766e')); rEye.position.set(-0.062, 0.01, 0.165);
+        addPart('Глаз Л', lEye, [], headGroup); addPart('Глаз П', rEye, [], headGroup);
 
-    const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.036, 0.48, 16), mat('#fecdd3'));
-    rArm.position.set(-0.24, 0.14, 0);
-    addPart('Рука П', rArm);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.10, 16), mat('#ffe4e6')); neck.position.set(0, 0.37, 0);
+        addPart('Шея', neck);
 
-    const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.048, 0.58, 16), mat('#fecdd3'));
-    lLeg.position.set(0.1, -0.58, 0);
-    addPart('Нога Л', lLeg);
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.135, 0.38, 20), mat('#e2e8f0')); torso.position.set(0, 0.17, 0);
+        addPart('Торс (топ)', torso);
 
-    const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.048, 0.58, 16), mat('#fecdd3'));
-    rLeg.position.set(-0.1, -0.58, 0);
-    addPart('Нога П', rLeg);
+        const tie = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.03), mat('#14b8a6')); tie.position.set(0, 0.16, 0.155);
+        addPart('Галстук', tie);
 
-    const thirdArm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.52, 16), mat('#f472b6'));
-    thirdArm.rotation.x = Math.PI * 0.5;
-    thirdArm.position.set(0, -0.18, 0.36);
-    addPart('3-я рука', thirdArm);
+        const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.145, 0.14, 20), mat('#ffe4e6')); waist.position.set(0, -0.06, 0);
+        addPart('Талия', waist, ['waist']);
+
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 0.24, 24), mat('#1e293b')); skirt.position.set(0, -0.22, 0);
+        addPart('Юбка', skirt);
+
+        const lBreast = new THREE.Mesh(new THREE.SphereGeometry(0.092, 20, 16), mat('#ffe4e6')); lBreast.position.set(0.085, 0.21, 0.135);
+        const rBreast = new THREE.Mesh(new THREE.SphereGeometry(0.092, 20, 16), mat('#ffe4e6')); rBreast.position.set(-0.085, 0.21, 0.135);
+        addPart('Грудь Л', lBreast, ['bust']); addPart('Грудь П', rBreast, ['bust']);
+
+        const lButt = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), mat('#ffe4e6')); lButt.position.set(0.085, -0.25, -0.13);
+        const rButt = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), mat('#ffe4e6')); rButt.position.set(-0.085, -0.25, -0.13);
+        addPart('Попа Л', lButt, ['butt']); addPart('Попа П', rButt, ['butt']);
+
+        const lArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.48, 16), mat('#ffe4e6')); lArm.position.set(0.22, 0.14, 0);
+        const rArm = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.034, 0.48, 16), mat('#ffe4e6')); rArm.position.set(-0.22, 0.14, 0);
+        addPart('Рука Л', lArm); addPart('Рука П', rArm);
+
+        const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.046, 0.58, 16), mat('#1e293b')); lLeg.position.set(0.098, -0.58, 0);
+        const rLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.046, 0.58, 16), mat('#1e293b')); rLeg.position.set(-0.098, -0.58, 0);
+        addPart('Нога Л', lLeg); addPart('Нога П', rLeg);
+
+        const thirdArm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.52, 16), mat('#f472b6'));
+        thirdArm.rotation.x = Math.PI * 0.5;
+        thirdArm.position.set(0, -0.18, 0.36);
+        addPart('3-я рука', thirdArm);
+    }
 }
 
 // Триггер-сфера
@@ -389,7 +426,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyS') setGizmo('scale', 'gizmo-scale');
 });
 
-// Клик в 3D сцене для выделения
+// Клик в 3D сцене для выделения (Ctrl+клик — отдельный объект из группы, обычный клик — вся группа)
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 canvas.addEventListener('pointerdown', (e) => {
@@ -402,9 +439,27 @@ canvas.addEventListener('pointerdown', (e) => {
     if (hits.length > 0) {
         let obj = hits[0].object;
         while (obj && !obj.userData.partName && obj.parent) obj = obj.parent;
+        if (!e.ctrlKey && obj && obj.parent && obj.parent !== characterRoot && obj.parent.userData.partName) {
+            obj = obj.parent;
+        }
         if (obj && obj.userData.partName) selectPart(obj);
     }
 });
+
+let groupCounter = 1;
+document.getElementById('btn-add-group').onclick = () => {
+    const grp = new THREE.Group();
+    addPart(`Группа ${groupCounter++}`, grp);
+    selectPart(grp);
+};
+document.getElementById('btn-join-group').onclick = () => {
+    if (!selectedPart || selectedPart.isGroup) return;
+    const groups = parts.filter((p) => p.mesh.isGroup);
+    if (!groups.length) return;
+    const targetGrp = groups[groups.length - 1].mesh;
+    targetGrp.attach(selectedPart);
+    renderOutliner();
+};
 
 // Добавление примитивов и импорт .OBJ / .GLB
 document.querySelectorAll('[data-add]').forEach((btn) => {
@@ -519,13 +574,8 @@ document.getElementById('shake-amp').oninput = (e) => { document.getElementById(
 document.getElementById('tl-speed').oninput = (e) => { document.getElementById('val-tl-speed').textContent = e.target.value + 'x'; };
 
 document.getElementById('preset-select').onchange = (e) => {
-    const v = e.target.value;
-    const mult = v === 'curvy' ? 1.35 : (v === 'slim' ? 0.78 : 1.0);
-    parts.forEach((p) => {
-        if (p.mesh.userData.roles.has('bust') || p.mesh.userData.roles.has('butt')) {
-            p.mesh.scale.copy(p.mesh.userData.baseScale).multiplyScalar(mult);
-        }
-    });
+    buildCharacterPreset(e.target.value);
+    selectPart(null);
 };
 
 // Экспорт / Импорт JSON
@@ -577,7 +627,7 @@ document.getElementById('file-import-json').onchange = (e) => {
     });
 };
 
-buildBaseCharacter();
+buildCharacterPreset('miku');
 renderOutliner();
 loadFrameToUI();
 renderTimeline();
