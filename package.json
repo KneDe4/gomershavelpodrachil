@@ -1,0 +1,12 @@
+{
+  "name": "pilaksasa-server",
+  "version": "1.0.0",
+  "description": "Fast single-room WebSocket game server for pilaksasa",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

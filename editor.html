@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pilaksasa Studio — 3D Body &amp; Shake Editor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #111317;
+      --panel: #181b20;
+      --panel-2: #1f2329;
+      --border: #2a2f38;
+      --text: #e6e8ec;
+      --muted: #8b93a1;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Inter, system-ui, -apple-system, sans-serif; overflow: hidden; }
+    .num { font-variant-numeric: tabular-nums; }
+    input[type="range"] { accent-color: var(--accent); cursor: pointer; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2e3440; border-radius: 3px; }
+    .panel { background: var(--panel); border: 1px solid var(--border); }
+    .btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer; transition: background 0.12s, border-color 0.12s; }
+    .btn:hover { background: #272c35; border-color: #3a414d; }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #2563eb; border-color: #2563eb; }
+    .frame-pill { min-width: 54px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); font-size: 11px; text-align: center; cursor: pointer; }
+    .frame-pill.active { border-color: var(--accent); background: var(--accent-soft); color: #93c5fd; }
+  </style>
+</head>
+<body class="flex flex-col h-screen select-none">
+  <!-- Top Studio Bar -->
+  <header class="h-11 px-3 flex items-center justify-between border-b border-[#2a2f38] bg-[#14171c] shrink-0">
+    <div class="flex items-center gap-3">
+      <span class="text-xs font-semibold tracking-wide uppercase text-[#e6e8ec]">Pilaksasa Studio</span>
+      <span class="text-[11px] text-[#8b93a1]">3D Редактор тела и покадровой тряски</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="preset-select" class="bg-[#1f2329] border border-[#2a2f38] rounded-md px-2.5 py-1 text-xs text-[#e6e8ec] outline-none">
+        <option value="miku">База: Мику</option>
+        <option value="neko">База: Неко</option>
+        <option value="sakura">База: Сакура</option>
+        <option value="bartender">База: Розалин</option>
+      </select>
+      <button id="btn-mode-move" class="btn btn-primary text-[11px] px-2 py-1">✥ Двигать</button>
+      <button id="btn-mode-scale" class="btn text-[11px] px-2 py-1">⤢ Расширять</button>
+      <button id="btn-test-shake" class="btn btn-primary">▶ Тест тряски</button>
+      <button id="btn-export-json" class="btn">Экспорт JSON</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace: Left Outliner/Inspector | Center 3D Viewport | Right AI Assistant -->
+  <div class="flex flex-1 min-h-0">
+    <!-- Left Panel: Scene Objects & Properties -->
+    <aside class="w-72 border-r border-[#2a2f38] bg-[#181b20] flex flex-col min-h-0 shrink-0">
+      <div class="p-3 border-b border-[#2a2f38]">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b93a1]">Объекты тела</span>
+          <div class="flex gap-1">
+            <button id="btn-add-sphere" class="btn text-[11px] px-1.5 py-1" title="Сфера">+Сф</button>
+            <button id="btn-add-cyl" class="btn text-[11px] px-1.5 py-1" title="Цилиндр">+Цил</button>
+            <button id="btn-add-tri" class="btn text-[11px] px-1.5 py-1" title="Треугольник / Конус">+Треуг</button>
+            <button id="btn-add-box" class="btn text-[11px] px-1.5 py-1" title="Куб">+Куб</button>
+          </div>
+        </div>
+        <div class="flex gap-1 mb-2">
+          <label class="btn text-[11px] px-1.5 py-1 flex-1 text-center cursor-pointer">
+            .OBJ
+            <input id="inp-obj-file" type="file" accept=".obj" class="hidden" />
+          </label>
+          <label class="btn text-[11px] px-1.5 py-1 flex-1 text-center cursor-pointer">
+            .GLB
+            <input id="inp-glb-file" type="file" accept=".glb,.gltf" class="hidden" />
+          </label>
+          <button id="btn-dup-part" class="btn text-[11px] px-2 py-1">Дубль</button>
+          <button id="btn-del-part" class="btn text-[11px] px-2 py-1">Удал.</button>
+        </div>
+        <div id="object-list" class="space-y-1 max-h-40 overflow-y-auto"></div>
+      </div>
+
+      <!-- Selected Object Inspector -->
+      <div class="p-3 flex-1 overflow-y-auto space-y-4">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b93a1] mb-2">Назначение (Роль при тряске)</div>
+          <div class="grid grid-cols-3 gap-1.5 text-xs">
+            <label class="flex items-center gap-1.5 bg-[#1f2329] border border-[#2a2f38] rounded-md px-2 py-1.5 cursor-pointer">
+              <input type="checkbox" id="role-bust" class="accent-blue-500" />
+              <span>Грудь</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-[#1f2329] border border-[#2a2f38] rounded-md px-2 py-1.5 cursor-pointer">
+              <input type="checkbox" id="role-waist" class="accent-blue-500" />
+              <span>Талия</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-[#1f2329] border border-[#2a2f38] rounded-md px-2 py-1.5 cursor-pointer">
+              <input type="checkbox" id="role-butt" class="accent-blue-500" />
+              <span>Попа</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b93a1]">Трансформация (Blender)</div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between"><span>Позиция X</span><span id="val-pos-x" class="num text-[#8b93a1]">0.00</span></div>
+            <input id="inp-pos-x" type="range" min="-0.8" max="0.8" step="0.01" value="0" class="w-full" />
+            <div class="flex justify-between"><span>Позиция Y</span><span id="val-pos-y" class="num text-[#8b93a1]">0.00</span></div>
+            <input id="inp-pos-y" type="range" min="-0.8" max="0.8" step="0.01" value="0" class="w-full" />
+            <div class="flex justify-between"><span>Позиция Z</span><span id="val-pos-z" class="num text-[#8b93a1]">0.00</span></div>
+            <input id="inp-pos-z" type="range" min="-0.8" max="0.8" step="0.01" value="0" class="w-full" />
+            <div class="flex justify-between"><span>Размер (Общий)</span><span id="val-scale" class="num text-[#8b93a1]">1.00</span></div>
+            <input id="inp-scale" type="range" min="0.2" max="3.0" step="0.05" value="1" class="w-full" />
+            <div class="grid grid-cols-3 gap-1 pt-1">
+              <div><span class="text-[10px]">SX</span><input id="inp-sx" type="range" min="0.2" max="3.0" step="0.05" value="1" class="w-full" /></div>
+              <div><span class="text-[10px]">SY</span><input id="inp-sy" type="range" min="0.2" max="3.0" step="0.05" value="1" class="w-full" /></div>
+              <div><span class="text-[10px]">SZ</span><input id="inp-sz" type="range" min="0.2" max="3.0" step="0.05" value="1" class="w-full" /></div>
+            </div>
+            <div class="flex justify-between pt-1"><span>Цвет детали</span><input id="inp-color" type="color" value="#f5d0c5" class="w-10 h-5 bg-transparent border-0 cursor-pointer" /></div>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-2 border-t border-[#2a2f38]">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-[#8b93a1]">Параметры теста тряски</div>
+          <div class="space-y-1.5 text-xs">
+            <div class="flex justify-between"><span>Скорость</span><span id="val-shake-spd" class="num text-[#8b93a1]">1.0x</span></div>
+            <input id="inp-shake-spd" type="range" min="0.1" max="3.0" step="0.1" value="1.0" class="w-full" />
+            <div class="flex justify-between"><span>Амплитуда</span><span id="val-shake-amp" class="num text-[#8b93a1]">1.0x</span></div>
+            <input id="inp-shake-amp" type="range" min="0.0" max="2.5" step="0.1" value="1.0" class="w-full" />
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center: 3D Viewport + Bottom Keyframe Timeline -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-0">
+      <div id="viewport-wrap" class="flex-1 relative bg-[#111317] min-h-0">
+        <div class="absolute top-3 left-3 z-10 text-[11px] text-[#8b93a1] bg-[#181b20]/85 border border-[#2a2f38] px-2.5 py-1 rounded-md pointer-events-none">
+          ЛКМ: вращение камеры · Колёсико: зум
+        </div>
+      </div>
+
+      <!-- Bottom: Keyframe Shake Animation Editor -->
+      <section class="h-44 border-t border-[#2a2f38] bg-[#181b20] p-3 flex flex-col gap-2 shrink-0">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b93a1]">Покадровый редактор тряски</span>
+            <button id="btn-play-anim" class="btn btn-primary text-[11px] px-2.5 py-1">▶ Играть анимацию</button>
+            <button id="btn-add-frame" class="btn text-[11px] px-2 py-1">+ Кадр</button>
+            <button id="btn-del-frame" class="btn text-[11px] px-2 py-1">Удалить кадр</button>
+          </div>
+          <div class="flex items-center gap-3 text-xs text-[#8b93a1]">
+            <label class="flex items-center gap-1.5"><span>Тело X°:</span><input id="kf-rot-x" type="number" step="5" value="0" class="w-14 bg-[#1f2329] border border-[#2a2f38] rounded px-1.5 py-0.5 text-[#e6e8ec] num" /></label>
+            <label class="flex items-center gap-1.5"><span>Сдвиг Y:</span><input id="kf-pos-y" type="number" step="0.05" value="0" class="w-14 bg-[#1f2329] border border-[#2a2f38] rounded px-1.5 py-0.5 text-[#e6e8ec] num" /></label>
+            <label class="flex items-center gap-1.5"><span>Сдвиг Z:</span><input id="kf-pos-z" type="number" step="0.05" value="0" class="w-14 bg-[#1f2329] border border-[#2a2f38] rounded px-1.5 py-0.5 text-[#e6e8ec] num" /></label>
+            <label class="flex items-center gap-1.5"><span>Руки°:</span><input id="kf-arms" type="number" step="5" value="-90" class="w-14 bg-[#1f2329] border border-[#2a2f38] rounded px-1.5 py-0.5 text-[#e6e8ec] num" /></label>
+          </div>
+        </div>
+        <div id="timeline-frames" class="flex items-center gap-2 overflow-x-auto py-1 flex-1"></div>
+      </section>
+    </main>
+
+    <!-- Right Panel: AI Assistant (API Ready) -->
+    <aside class="w-80 border-l border-[#2a2f38] bg-[#181b20] flex flex-col min-h-0 shrink-0">
+      <div class="p-3 border-b border-[#2a2f38] flex items-center justify-between">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-[#8b93a1]">ИИ Ассистент</span>
+        <button id="btn-toggle-api" class="btn text-[11px] px-2 py-1">API</button>
+      </div>
+
+      <!-- API Config Drawer -->
+      <div id="api-config-box" class="hidden p-3 border-b border-[#2a2f38] bg-[#14171c] space-y-2 text-xs">
+        <input id="api-url" placeholder="API URL (напр. https://api.openai.com/v1/chat/completions)" class="w-full bg-[#1f2329] border border-[#2a2f38] rounded px-2 py-1.5 text-[#e6e8ec] outline-none" />
+        <input id="api-key" type="password" placeholder="API Key (sk-...)" class="w-full bg-[#1f2329] border border-[#2a2f38] rounded px-2 py-1.5 text-[#e6e8ec] outline-none" />
+        <input id="api-model" placeholder="Модель (напр. gpt-4o-mini)" value="gpt-4o-mini" class="w-full bg-[#1f2329] border border-[#2a2f38] rounded px-2 py-1.5 text-[#e6e8ec] outline-none" />
+      </div>
+
+      <div id="ai-chat-log" class="flex-1 p-3 overflow-y-auto space-y-2.5 text-xs">
+        <div class="bg-[#1f2329] border border-[#2a2f38] rounded-md p-2.5 text-[#cbd5e1]">
+          Готов помочь создать позу, настроить грудь/талию/попу или сгенерировать кадры тряски. Подключите свой API в кнопке <b>API</b> сверху или используйте быстрые команды ниже.
+        </div>
+      </div>
+
+      <div class="p-3 border-t border-[#2a2f38] space-y-2">
+        <div class="flex flex-wrap gap-1.5">
+          <button class="btn text-[11px] ai-quick" data-prompt="Создай 4 кадра плавной тряски">4 кадра тряски</button>
+          <button class="btn text-[11px] ai-quick" data-prompt="Сбрось позу в стандартную">Сброс позы</button>
+        </div>
+        <div class="flex gap-1.5">
+          <input id="ai-prompt" placeholder="Запрос для ИИ..." class="flex-1 bg-[#1f2329] border border-[#2a2f38] rounded-md px-2.5 py-1.5 text-xs text-[#e6e8ec] outline-none" />
+          <button id="btn-ai-send" class="btn btn-primary">➤</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/TransformControls.js"></script>
+  <script>
+    // 3D Studio Setup
+    const wrap = document.getElementById('viewport-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x111317);
+
+    const camera = new THREE.PerspectiveCamera(45, wrap.clientWidth / wrap.clientHeight, 0.1, 100);
+    let camYaw = 0.4, camPitch = 0.25, camDist = 3.2;
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    wrap.appendChild(renderer.domElement);
+
+    scene.add(new THREE.GridHelper(10, 20, 0x2a2f38, 0x1c2026));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    dirLight.position.set(3, 5, 4);
+    scene.add(dirLight);
+
+    // Character Root
+    const charRoot = new THREE.Group();
+    scene.add(charRoot);
+
+    const skinMat = new THREE.MeshLambertMaterial({ color: 0xf5d0c5 });
+    const hairMat = new THREE.MeshLambertMaterial({ color: 0x22d3ee });
+    const clothMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.55, 20), clothMat);
+    torso.position.set(0, 1.0, 0);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 24, 18), skinMat);
+    head.position.set(0, 1.48, 0);
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.48, 12), skinMat);
+    leftArm.position.set(0.23, 0.98, 0);
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.48, 12), skinMat);
+    rightArm.position.set(-0.23, 0.98, 0);
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.58, 12), skinMat);
+    leftLeg.position.set(0.09, 0.42, 0);
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.58, 12), skinMat);
+    rightLeg.position.set(-0.09, 0.42, 0);
+    charRoot.add(torso, head, leftArm, rightArm, leftLeg, rightLeg);
+
+    // Editable Body Parts Registry
+    const parts = [];
+    let selectedPart = null;
+    let transformControls = null;
+
+    function addPart(name, geoType, pos, scale, roles) {
+      let geo;
+      if (geoType === 'sphere') geo = new THREE.SphereGeometry(0.12, 24, 18);
+      else if (geoType === 'cyl') geo = new THREE.CylinderGeometry(0.12, 0.12, 0.2, 20);
+      else if (geoType === 'tri') geo = new THREE.ConeGeometry(0.14, 0.24, 3);
+      else if (geoType === 'box') geo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
+      else geo = geoType; // custom BufferGeometry
+      const mesh = new THREE.Mesh(geo, skinMat.clone());
+      mesh.position.set(pos[0], pos[1], pos[2]);
+      mesh.scale.setScalar(scale);
+      charRoot.add(mesh);
+      const item = { id: 'part-' + (parts.length + 1), name, mesh, basePos: [...pos], baseScale: scale, scaleXYZ: [scale, scale, scale], roles: { ...roles } };
+      parts.push(item);
+      selectPart(item);
+      renderObjectList();
+      return item;
+    }
+
+    addPart('Грудь Л', 'sphere', [0.09, 1.12, 0.12], 1.0, { bust: true, waist: false, butt: false });
+    addPart('Грудь П', 'sphere', [-0.09, 1.12, 0.12], 1.0, { bust: true, waist: false, butt: false });
+    addPart('Попа Л', 'sphere', [0.09, 0.78, -0.12], 1.1, { bust: false, waist: false, butt: true });
+    addPart('Попа П', 'sphere', [-0.09, 0.78, -0.12], 1.1, { bust: false, waist: false, butt: true });
+
+    function selectPart(p) {
+      selectedPart = p;
+      document.getElementById('role-bust').checked = !!p.roles.bust;
+      document.getElementById('role-waist').checked = !!p.roles.waist;
+      document.getElementById('role-butt').checked = !!p.roles.butt;
+      document.getElementById('inp-pos-x').value = p.basePos[0];
+      document.getElementById('inp-pos-y').value = p.basePos[1] - 1.0;
+      document.getElementById('inp-pos-z').value = p.basePos[2];
+      document.getElementById('inp-scale').value = p.baseScale;
+      document.getElementById('val-pos-x').textContent = p.basePos[0].toFixed(2);
+      document.getElementById('val-pos-y').textContent = (p.basePos[1] - 1.0).toFixed(2);
+      document.getElementById('val-pos-z').textContent = p.basePos[2].toFixed(2);
+      document.getElementById('val-scale').textContent = p.baseScale.toFixed(2);
+      if (typeof transformControls !== 'undefined' && transformControls) transformControls.attach(p.mesh);
+      renderObjectList();
+    }
+
+    function renderObjectList() {
+      const list = document.getElementById('object-list');
+      list.innerHTML = '';
+      parts.forEach((p) => {
+        const btn = document.createElement('button');
+        const active = selectedPart === p;
+        btn.className = `w-full text-left px-2.5 py-1.5 rounded text-xs flex justify-between items-center ${active ? 'bg-[#3b82f6]/20 border border-[#3b82f6] text-white' : 'bg-[#1f2329] border border-[#2a2f38] text-[#cbd5e1]'}`;
+        const tags = [p.roles.bust ? 'Г' : '', p.roles.waist ? 'Т' : '', p.roles.butt ? 'П' : ''].filter(Boolean).join('/');
+        btn.innerHTML = `<span>${p.name}</span><span class="text-[10px] text-[#8b93a1]">${tags || '—'}</span>`;
+        btn.onclick = () => selectPart(p);
+        list.appendChild(btn);
+      });
+    }
+
+    // Inspector Bindings
+    ['bust', 'waist', 'butt'].forEach((r) => {
+      document.getElementById('role-' + r).onchange = (e) => {
+        if (!selectedPart) return;
+        selectedPart.roles[r] = e.target.checked;
+        renderObjectList();
+      };
+    });
+    const bindTransform = (id, valId, fn) => {
+      document.getElementById(id).oninput = (e) => {
+        if (!selectedPart) return;
+        const v = parseFloat(e.target.value);
+        document.getElementById(valId).textContent = v.toFixed(2);
+        fn(selectedPart, v);
+      };
+    };
+    bindTransform('inp-pos-x', 'val-pos-x', (p, v) => { p.basePos[0] = v; p.mesh.position.x = v; });
+    bindTransform('inp-pos-y', 'val-pos-y', (p, v) => { p.basePos[1] = 1.0 + v; p.mesh.position.y = 1.0 + v; });
+    bindTransform('inp-pos-z', 'val-pos-z', (p, v) => { p.basePos[2] = v; p.mesh.position.z = v; });
+    bindTransform('inp-scale', 'val-scale', (p, v) => { p.baseScale = v; p.scaleXYZ = [v, v, v]; p.mesh.scale.setScalar(v); });
+    ['x', 'y', 'z'].forEach((ax, idx) => {
+      document.getElementById('inp-s' + ax).oninput = (e) => {
+        if (!selectedPart) return;
+        const v = parseFloat(e.target.value);
+        selectedPart.scaleXYZ[idx] = v;
+        selectedPart.mesh.scale.set(selectedPart.scaleXYZ[0], selectedPart.scaleXYZ[1], selectedPart.scaleXYZ[2]);
+      };
+    });
+    document.getElementById('inp-color').oninput = (e) => {
+      if (selectedPart) selectedPart.mesh.material.color.set(e.target.value);
+    };
+
+    document.getElementById('btn-add-sphere').onclick = () => addPart('Сфера ' + (parts.length + 1), 'sphere', [0, 1.0, 0.15], 1.0, { bust: false, waist: false, butt: false });
+    document.getElementById('btn-add-cyl').onclick = () => addPart('Цилиндр ' + (parts.length + 1), 'cyl', [0, 0.9, 0], 1.0, { bust: false, waist: true, butt: false });
+    document.getElementById('btn-add-tri').onclick = () => addPart('Треугольник ' + (parts.length + 1), 'tri', [0, 1.1, 0.15], 1.0, { bust: false, waist: false, butt: false });
+    document.getElementById('btn-add-box').onclick = () => addPart('Куб ' + (parts.length + 1), 'box', [0, 1.0, 0.15], 1.0, { bust: false, waist: false, butt: false });
+    document.getElementById('btn-dup-part').onclick = () => {
+      if (!selectedPart) return;
+      addPart(selectedPart.name + ' копия', selectedPart.mesh.geometry.clone(), [...selectedPart.basePos], selectedPart.baseScale, selectedPart.roles);
+    };
+    document.getElementById('btn-del-part').onclick = () => {
+      if (!selectedPart) return;
+      if (transformControls) transformControls.detach();
+      charRoot.remove(selectedPart.mesh);
+      const idx = parts.indexOf(selectedPart);
+      if (idx >= 0) parts.splice(idx, 1);
+      selectedPart = parts[0] || null;
+      if (selectedPart) selectPart(selectedPart);
+      else renderObjectList();
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Delete' && selectedPart && document.activeElement?.tagName !== 'INPUT') {
+        document.getElementById('btn-del-part').click();
+      }
+    });
+
+    // OBJ File Parser -> JSON Parts
+    document.getElementById('inp-obj-file').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const verts = [];
+      let curName = file.name.replace(/\.obj$/i, '');
+      let curPositions = [];
+      const flushGroup = () => {
+        if (curPositions.length === 0) return;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(curPositions, 3));
+        geo.computeVertexNormals();
+        geo.center();
+        addPart(curName, geo, [0, 1.0, 0], 1.0, { bust: false, waist: false, butt: false });
+        curPositions = [];
+      };
+      text.split(/\r?\n/).forEach((line) => {
+        const t = line.trim();
+        if (t.startsWith('v ')) {
+          const [, x, y, z] = t.split(/\s+/);
+          verts.push([parseFloat(x) || 0, parseFloat(y) || 0, parseFloat(z) || 0]);
+        } else if (t.startsWith('o ') || t.startsWith('g ')) {
+          flushGroup();
+          curName = t.slice(2).trim() || curName;
+        } else if (t.startsWith('f ')) {
+          const idx = t.slice(2).trim().split(/\s+/).map((p) => parseInt(p.split('/')[0], 10) - 1);
+          for (let i = 1; i + 1 < idx.length; i++) {
+            const a = verts[idx[0]], b = verts[idx[i]], c = verts[idx[i + 1]];
+            if (a && b && c) curPositions.push(...a, ...b, ...c);
+          }
+        }
+      });
+      flushGroup();
+      e.target.value = '';
+    };
+
+    // Keyframe Animation Timeline
+    const keyframes = [
+      { rotX: 0, posY: 0, posZ: 0, arms: -90 },
+      { rotX: -15, posY: 0.08, posZ: 0.12, arms: -75 },
+      { rotX: 10, posY: -0.06, posZ: -0.10, arms: -105 }
+    ];
+    let activeFrameIdx = 0;
+    let isPlayingAnim = false;
+    let isTestingShake = false;
+    let shakePhase = 0;
+
+    function renderTimeline() {
+      const box = document.getElementById('timeline-frames');
+      box.innerHTML = '';
+      keyframes.forEach((kf, i) => {
+        const el = document.createElement('div');
+        el.className = `frame-pill ${i === activeFrameIdx ? 'active' : ''}`;
+        el.innerHTML = `<div class="font-semibold">Кадр ${i + 1}</div><div class="text-[10px] text-[#8b93a1] num">${kf.rotX}°</div>`;
+        el.onclick = () => { activeFrameIdx = i; syncFrameInputs(); renderTimeline(); };
+        box.appendChild(el);
+      });
+    }
+    function syncFrameInputs() {
+      const kf = keyframes[activeFrameIdx];
+      if (!kf) return;
+      document.getElementById('kf-rot-x').value = kf.rotX;
+      document.getElementById('kf-pos-y').value = kf.posY;
+      document.getElementById('kf-pos-z').value = kf.posZ;
+      document.getElementById('kf-arms').value = kf.arms;
+    }
+    ['kf-rot-x', 'kf-pos-y', 'kf-pos-z', 'kf-arms'].forEach((id) => {
+      document.getElementById(id).oninput = () => {
+        const kf = keyframes[activeFrameIdx];
+        if (!kf) return;
+        kf.rotX = parseFloat(document.getElementById('kf-rot-x').value) || 0;
+        kf.posY = parseFloat(document.getElementById('kf-pos-y').value) || 0;
+        kf.posZ = parseFloat(document.getElementById('kf-pos-z').value) || 0;
+        kf.arms = parseFloat(document.getElementById('kf-arms').value) || 0;
+        renderTimeline();
+      };
+    });
+    document.getElementById('btn-add-frame').onclick = () => {
+      keyframes.push({ ...keyframes[activeFrameIdx] });
+      activeFrameIdx = keyframes.length - 1;
+      syncFrameInputs();
+      renderTimeline();
+    };
+    document.getElementById('btn-del-frame').onclick = () => {
+      if (keyframes.length <= 1) return;
+      keyframes.splice(activeFrameIdx, 1);
+      activeFrameIdx = Math.max(0, activeFrameIdx - 1);
+      syncFrameInputs();
+      renderTimeline();
+    };
+    document.getElementById('btn-play-anim').onclick = (e) => {
+      isPlayingAnim = !isPlayingAnim;
+      e.target.textContent = isPlayingAnim ? '⏸ Пауза' : '▶ Играть анимацию';
+    };
+    document.getElementById('btn-test-shake').onclick = (e) => {
+      isTestingShake = !isTestingShake;
+      e.target.textContent = isTestingShake ? '⏹ Стоп тряски' : '▶ Тест тряски';
+    };
+    renderTimeline();
+
+    // GLB / GLTF Import
+    document.getElementById('inp-glb-file').onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file || typeof THREE.GLTFLoader !== 'function') return;
+      const buf = await file.arrayBuffer();
+      const loader = new THREE.GLTFLoader();
+      loader.parse(buf, '', (gltf) => {
+        let count = 0;
+        gltf.scene.traverse((obj) => {
+          if (obj.isMesh && obj.geometry) {
+            count++;
+            const g = obj.geometry.clone();
+            g.center();
+            addPart((obj.name || 'GLB') + '_' + count, g, [0, 1.0, 0], 1.0, { bust: false, waist: false, butt: false });
+          }
+        });
+      });
+      e.target.value = '';
+    };
+
+    // Blender-style TransformControls Gizmo
+    transformControls = (typeof THREE.TransformControls === 'function')
+      ? new THREE.TransformControls(camera, renderer.domElement)
+      : null;
+    if (transformControls) {
+      scene.add(transformControls);
+      transformControls.addEventListener('dragging-changed', (e) => {
+        if (e.value) dragging = false;
+      });
+      transformControls.addEventListener('objectChange', () => {
+        if (!selectedPart) return;
+        selectedPart.basePos = [selectedPart.mesh.position.x, selectedPart.mesh.position.y, selectedPart.mesh.position.z];
+        selectedPart.scaleXYZ = [selectedPart.mesh.scale.x, selectedPart.mesh.scale.y, selectedPart.mesh.scale.z];
+        document.getElementById('val-pos-x').textContent = selectedPart.basePos[0].toFixed(2);
+        document.getElementById('val-pos-y').textContent = (selectedPart.basePos[1] - 1.0).toFixed(2);
+        document.getElementById('val-pos-z').textContent = selectedPart.basePos[2].toFixed(2);
+      });
+    }
+
+    // Orbit Camera + Direct Click & Drag (Move or Scale)
+    let gizmoMode = 'move';
+    const btnModeMove = document.getElementById('btn-mode-move');
+    const btnModeScale = document.getElementById('btn-mode-scale');
+    btnModeMove.onclick = () => {
+      gizmoMode = 'move';
+      btnModeMove.classList.add('btn-primary'); btnModeScale.classList.remove('btn-primary');
+      if (transformControls) transformControls.setMode('translate');
+    };
+    btnModeScale.onclick = () => {
+      gizmoMode = 'scale';
+      btnModeScale.classList.add('btn-primary'); btnModeMove.classList.remove('btn-primary');
+      if (transformControls) transformControls.setMode('scale');
+    };
+
+    const raycaster = new THREE.Raycaster();
+    const mouseNdc = new THREE.Vector2();
+    let dragging = false, draggingPart = false, lx = 0, ly = 0;
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      lx = e.clientX; ly = e.clientY;
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouseNdc, camera);
+      const hits = raycaster.intersectObjects(parts.map((p) => p.mesh));
+      if (hits.length > 0) {
+        const found = parts.find((p) => p.mesh === hits[0].object);
+        if (found) selectPart(found);
+        draggingPart = true;
+        return;
+      }
+      dragging = true;
+    });
+    window.addEventListener('mouseup', () => { dragging = false; draggingPart = false; });
+    window.addEventListener('mousemove', (e) => {
+      const dx = e.clientX - lx, dy = e.clientY - ly;
+      lx = e.clientX; ly = e.clientY;
+      if (draggingPart && selectedPart) {
+        if (gizmoMode === 'move') {
+          selectedPart.basePos[0] += dx * 0.005;
+          selectedPart.basePos[1] -= dy * 0.005;
+          selectedPart.mesh.position.set(selectedPart.basePos[0], selectedPart.basePos[1], selectedPart.basePos[2]);
+        } else {
+          selectedPart.scaleXYZ[0] = Math.max(0.1, selectedPart.scaleXYZ[0] + dx * 0.008);
+          selectedPart.scaleXYZ[1] = Math.max(0.1, selectedPart.scaleXYZ[1] - dy * 0.008);
+          selectedPart.mesh.scale.set(selectedPart.scaleXYZ[0], selectedPart.scaleXYZ[1], selectedPart.scaleXYZ[2]);
+        }
+        selectPart(selectedPart);
+        return;
+      }
+      if (!dragging) return;
+      camYaw -= dx * 0.008;
+      camPitch = Math.max(-0.5, Math.min(1.2, camPitch + dy * 0.008));
+    });
+    renderer.domElement.addEventListener('wheel', (e) => {
+      camDist = Math.max(1.4, Math.min(6.0, camDist + e.deltaY * 0.002));
+    });
+
+    // AI Assistant (API Ready)
+    document.getElementById('btn-toggle-api').onclick = () => {
+      document.getElementById('api-config-box').classList.toggle('hidden');
+    };
+    async function sendAiPrompt(text) {
+      const log = document.getElementById('ai-chat-log');
+      const u = document.createElement('div');
+      u.className = 'bg-[#3b82f6]/15 border border-[#3b82f6]/40 rounded-md p-2 text-[#e6e8ec]';
+      u.textContent = text;
+      log.appendChild(u);
+
+      const url = document.getElementById('api-url').value.trim();
+      const key = document.getElementById('api-key').value.trim();
+      const model = document.getElementById('api-model').value.trim() || 'gpt-4o-mini';
+
+      const reply = document.createElement('div');
+      reply.className = 'bg-[#1f2329] border border-[#2a2f38] rounded-md p-2 text-[#cbd5e1]';
+      if (url && key) {
+        reply.textContent = 'Запрос к API...';
+        log.appendChild(reply);
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+            body: JSON.stringify({ model, messages: [{ role: 'user', content: text }] })
+          });
+          const data = await res.json();
+          reply.textContent = data.choices?.[0]?.message?.content || JSON.stringify(data);
+        } catch (err) {
+          reply.textContent = 'Ошибка API: ' + err.message;
+        }
+      } else {
+        reply.textContent = 'API ещё не подключён — укажите URL и Key в кнопке «API» сверху справа.';
+        log.appendChild(reply);
+      }
+      log.scrollTop = log.scrollHeight;
+    }
+    document.getElementById('btn-ai-send').onclick = () => {
+      const inp = document.getElementById('ai-prompt');
+      if (inp.value.trim()) { sendAiPrompt(inp.value.trim()); inp.value = ''; }
+    };
+    document.querySelectorAll('.ai-quick').forEach((b) => {
+      b.onclick = () => sendAiPrompt(b.dataset.prompt);
+    });
+
+    // Export JSON
+    document.getElementById('btn-export-json').onclick = () => {
+      const payload = {
+        parts: parts.map((p) => ({ name: p.name, pos: p.basePos, scale: p.baseScale, roles: p.roles })),
+        keyframes
+      };
+      navigator.clipboard?.writeText(JSON.stringify(payload, null, 2));
+      alert('JSON скопирован в буфер обмена!');
+    };
+
+    // Main Render Loop
+    let lastT = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+
+      const spd = parseFloat(document.getElementById('inp-shake-spd').value) || 1;
+      const amp = parseFloat(document.getElementById('inp-shake-amp').value) || 1;
+      document.getElementById('val-shake-spd').textContent = spd.toFixed(1) + 'x';
+      document.getElementById('val-shake-amp').textContent = amp.toFixed(1) + 'x';
+
+      if (isTestingShake) {
+        shakePhase += dt * 13.5 * spd;
+        const jiggle = Math.sin(shakePhase) * 0.35 * amp;
+        parts.forEach((p) => {
+          if (p.roles.bust || p.roles.butt) {
+            p.mesh.position.y = p.basePos[1] + jiggle * 0.08;
+            p.mesh.scale.set(p.baseScale, p.baseScale * (1 - jiggle * 0.3), p.baseScale * (1 + jiggle * 0.3));
+          } else if (p.roles.waist) {
+            p.mesh.scale.set(p.baseScale * (1 + jiggle * 0.15), p.baseScale, p.baseScale * (1 + jiggle * 0.15));
+          }
+        });
+      }
+
+      if (isPlayingAnim && keyframes.length > 0) {
+        const idx = Math.floor((now * 0.004 * spd) % keyframes.length);
+        const kf = keyframes[idx];
+        charRoot.rotation.x = (kf.rotX * Math.PI) / 180;
+        charRoot.position.set(0, kf.posY, kf.posZ);
+        leftArm.rotation.x = (kf.arms * Math.PI) / 180;
+        rightArm.rotation.x = (kf.arms * Math.PI) / 180;
+      } else {
+        const kf = keyframes[activeFrameIdx];
+        if (kf) {
+          charRoot.rotation.x = (kf.rotX * Math.PI) / 180;
+          charRoot.position.set(0, kf.posY, kf.posZ);
+          leftArm.rotation.x = (kf.arms * Math.PI) / 180;
+          rightArm.rotation.x = (kf.arms * Math.PI) / 180;
+        }
+      }
+
+      camera.position.set(
+        Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+        1.0 + Math.sin(camPitch) * camDist,
+        Math.cos(camYaw) * Math.cos(camPitch) * camDist
+      );
+      camera.lookAt(0, 1.0, 0);
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(loop);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = wrap.clientWidth / wrap.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+    });
+  </script>
+</body>
+</html>
