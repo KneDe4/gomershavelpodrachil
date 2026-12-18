@@ -154,15 +154,13 @@
             </div>
 
             <div class="group-box">
-                <div class="group-title">Траектория и тряска</div>
-                <div class="row">
-                    <label>Режим</label>
-                    <select id="shake-dir" style="width:130px;">
-                        <option value="fb">Вперёд-назад</option>
-                        <option value="ud">Вверх-вниз</option>
-                        <option value="arc">По дуге</option>
-                    </select>
+                <div class="group-title">Траектория тряски (3D-линия по точкам)</div>
+                <div style="display:flex;gap:4px;margin-bottom:6px;">
+                    <button id="btn-add-path-pt" class="btn">+ Точка пути</button>
+                    <button id="btn-del-path-pt" class="btn">🗑 Точка</button>
                 </div>
+                <div id="path-pts-list" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;"></div>
+                <div class="row"><label>Время в точке (с)</label><input id="path-pt-dur" type="number" min="0.05" max="5" step="0.05" value="0.25"></div>
                 <div class="row"><label>Скорость</label><input id="shake-speed" type="range" min="1" max="25" step="0.5" value="12"><span id="val-speed">12</span></div>
                 <div class="row"><label>Амплитуда</label><input id="shake-amp" type="range" min="0.02" max="0.5" step="0.02" value="0.22"><span id="val-amp">0.22</span></div>
             </div>
@@ -641,7 +639,85 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+// 3D-линия траектории тряски с перетаскиваемыми точками
+const pathGroup = new THREE.Group();
+scene.add(pathGroup);
+const pathLineMat = new THREE.LineBasicMaterial({ color: 0xf59e0b });
+const pathLineGeo = new THREE.BufferGeometry();
+const pathLine = new THREE.Line(pathLineGeo, pathLineMat);
+pathGroup.add(pathLine);
+
+const pathPoints = [
+    { pos: new THREE.Vector3(0, 0.9, 0), dur: 0.25, mesh: null },
+    { pos: new THREE.Vector3(0, 1.15, 0.22), dur: 0.25, mesh: null },
+    { pos: new THREE.Vector3(0, 0.9, 0), dur: 0.25, mesh: null }
+];
+let activePathIdx = 0;
+
+function rebuildPathVisuals() {
+    pathPoints.forEach((pt, idx) => {
+        if (!pt.mesh) {
+            pt.mesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.055, 14, 10),
+                new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+            );
+            pt.mesh.userData.isPathPoint = true;
+            pt.mesh.userData.pathIdx = idx;
+            pathGroup.add(pt.mesh);
+        }
+        pt.mesh.userData.pathIdx = idx;
+        pt.mesh.position.copy(pt.pos);
+        pt.mesh.material.color.set(idx === activePathIdx ? 0x38bdf8 : 0xf59e0b);
+    });
+    pathLineGeo.setFromPoints(pathPoints.map((p) => p.pos));
+    const list = document.getElementById('path-pts-list');
+    if (list) {
+        list.innerHTML = '';
+        pathPoints.forEach((p, idx) => {
+            const b = document.createElement('button');
+            b.className = 'btn' + (idx === activePathIdx ? ' active' : '');
+            b.textContent = `Т${idx + 1}`;
+            b.onclick = () => {
+                activePathIdx = idx;
+                document.getElementById('path-pt-dur').value = p.dur;
+                transform.attach(p.mesh);
+                rebuildPathVisuals();
+            };
+            list.appendChild(b);
+        });
+    }
+}
+transform.addEventListener('objectChange', () => {
+    if (transform.object && transform.object.userData.isPathPoint) {
+        const idx = transform.object.userData.pathIdx;
+        if (pathPoints[idx]) {
+            pathPoints[idx].pos.copy(transform.object.position);
+            pathLineGeo.setFromPoints(pathPoints.map((p) => p.pos));
+        }
+    }
+});
+document.getElementById('btn-add-path-pt').onclick = () => {
+    const last = pathPoints[pathPoints.length - 1];
+    const nextPos = last ? last.pos.clone().add(new THREE.Vector3(0, 0.12, 0.15)) : new THREE.Vector3(0, 1.0, 0);
+    pathPoints.push({ pos: nextPos, dur: 0.25, mesh: null });
+    activePathIdx = pathPoints.length - 1;
+    rebuildPathVisuals();
+    transform.attach(pathPoints[activePathIdx].mesh);
+};
+document.getElementById('btn-del-path-pt').onclick = () => {
+    if (pathPoints.length <= 2) return;
+    const removed = pathPoints.splice(activePathIdx, 1)[0];
+    if (removed && removed.mesh) pathGroup.remove(removed.mesh);
+    activePathIdx = Math.min(activePathIdx, pathPoints.length - 1);
+    rebuildPathVisuals();
+};
+document.getElementById('path-pt-dur').oninput = (e) => {
+    if (pathPoints[activePathIdx]) pathPoints[activePathIdx].dur = Math.max(0.05, parseFloat(e.target.value) || 0.25);
+};
+rebuildPathVisuals();
+
 let lastT = performance.now();
+let pathPlayT = 0;
 function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - lastT) / 1000);
@@ -654,23 +730,36 @@ function animate(now) {
         renderTimeline();
     }
 
-    const kf = keyframes[activeFrame] || keyframes[0];
-    characterRoot.rotation.x = THREE.MathUtils.degToRad(kf.tilt);
+    // Плавная интерполяция между кейфреймами (3-я рука не двигается)
+    const kfA = keyframes[activeFrame] || keyframes[0];
+    const kfB = keyframes[(activeFrame + 1) % keyframes.length] || kfA;
+    const frac = playing ? ((playTime * 2) % 1) : 0;
+    const tiltDeg = THREE.MathUtils.lerp(kfA.tilt, kfB.tilt, frac);
+    characterRoot.rotation.x = THREE.MathUtils.degToRad(tiltDeg);
 
     const thirdArm = parts.find((p) => p.name === '3-я рука');
     if (thirdArm) {
-        thirdArm.mesh.rotation.x = Math.PI * 0.5 + THREE.MathUtils.degToRad(kf.armAng);
-        thirdArm.mesh.scale.y = kf.armLen;
+        thirdArm.mesh.rotation.x = Math.PI * 0.5;
+        thirdArm.mesh.scale.y = 1.0;
     }
 
-    if (shakeTesting) {
-        const spd = parseFloat(document.getElementById('shake-speed').value);
+    if (shakeTesting && pathPoints.length >= 2) {
+        const spd = parseFloat(document.getElementById('shake-speed').value) / 10;
         const amp = parseFloat(document.getElementById('shake-amp').value);
-        const dir = document.getElementById('shake-dir').value;
-        shakePhase += dt * spd;
-        const w = Math.sin(shakePhase) * amp;
-        characterRoot.position.z = dir === 'fb' ? w : (dir === 'arc' ? w * 0.7 : 0);
-        characterRoot.position.y = 0.9 + (dir === 'ud' ? w : (dir === 'arc' ? Math.abs(w) * 0.5 : 0));
+        pathPlayT += dt * spd;
+        const totalDur = pathPoints.reduce((s, p) => s + p.dur, 0);
+        let t = pathPlayT % totalDur;
+        let segIdx = 0;
+        while (segIdx < pathPoints.length - 1 && t > pathPoints[segIdx].dur) {
+            t -= pathPoints[segIdx].dur;
+            segIdx++;
+        }
+        const pA = pathPoints[segIdx];
+        const pB = pathPoints[(segIdx + 1) % pathPoints.length];
+        const alpha = Math.min(1, t / Math.max(0.05, pA.dur));
+        characterRoot.position.lerpVectors(pA.pos, pB.pos, alpha);
+
+        shakePhase += dt * parseFloat(document.getElementById('shake-speed').value);
         parts.forEach((p) => {
             if (p.mesh.userData.roles && (p.mesh.userData.roles.has('bust') || p.mesh.userData.roles.has('butt') || p.mesh.userData.roles.has('waist'))) {
                 const j = 1 + Math.sin(shakePhase - 0.5) * amp * 0.9;
