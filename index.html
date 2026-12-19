@@ -1127,12 +1127,18 @@
                         super(geometry, material);
                         this.count = count;
                         this.matrices = new Array(count).fill(null).map(() => new Matrix4());
-                        this.instanceMatrix = { needsUpdate: false };
+                        this.instanceMatrix = { needsUpdate: false, count };
                     }
                     setMatrixAt(i, m) {
                         if (this.matrices[i]) {
                             this.matrices[i].pos.copy(m.pos);
                             this.matrices[i].scaleVal.copy(m.scaleVal);
+                        }
+                    }
+                    getMatrixAt(i, m) {
+                        if (this.matrices[i]) {
+                            m.pos.copy(this.matrices[i].pos);
+                            m.scaleVal.copy(this.matrices[i].scaleVal);
                         }
                     }
                 }
@@ -1336,6 +1342,7 @@
                 // Состояние игры
                 let worldDirty = true;
                 let worldReady = false;
+                let blockSceneRebuildScheduled = false;
                 const blockInstanceMap = new Map();
                 const dynamicBlockMeshes = new Map();
                 const _zeroMat4 = new THREE.Matrix4();
@@ -2067,6 +2074,9 @@
                     }
                 });
                 const generatedChunks = new Set();
+                const chunkLoadQueue = [];
+                const queuedChunks = new Set();
+                const chunkInstanceGroups = [];
                 const instancedGroups = {};
                 const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
                 const snowLayerGeo = new THREE.BoxGeometry(1, 0.14, 1);
@@ -2081,7 +2091,11 @@
                     const dyn = dynamicBlockMeshes.get(k);
                     if (dyn) { scene.remove(dyn); dynamicBlockMeshes.delete(k); }
                     const rec = blockInstanceMap.get(k);
-                    if (rec && instancedGroups[rec.type]) {
+                    if (rec && rec.mesh) {
+                        rec.mesh.setMatrixAt(rec.idx, _zeroMat4);
+                        rec.mesh.instanceMatrix.needsUpdate = true;
+                        blockInstanceMap.delete(k);
+                    } else if (rec && instancedGroups[rec.type]) {
                         instancedGroups[rec.type].setMatrixAt(rec.idx, _zeroMat4);
                         instancedGroups[rec.type].instanceMatrix.needsUpdate = true;
                         blockInstanceMap.delete(k);
@@ -2140,7 +2154,7 @@
 
                 function generateChunk(cx, cz) {
                     const cKey = `${cx},${cz}`;
-                    if (generatedChunks.has(cKey)) return;
+                    if (generatedChunks.has(cKey)) return false;
                     generatedChunks.add(cKey);
 
                     const startX = cx * CHUNK_SIZE;
@@ -2177,20 +2191,111 @@
                             }
                         }
                     }
-                    worldDirty = true;
+                    return true;
                 }
 
                 function ensureChunksAround(px, pz) {
                     const pcx = Math.floor(px / CHUNK_SIZE);
                     const pcz = Math.floor(pz / CHUNK_SIZE);
                     const ck = `${pcx},${pcz}`;
-                    if (ck === lastPlayerChunkKey) return;
-                    lastPlayerChunkKey = ck;
-                    for (let dx = -RENDER_CHUNKS_RADIUS; dx <= RENDER_CHUNKS_RADIUS; dx++) {
-                        for (let dz = -RENDER_CHUNKS_RADIUS; dz <= RENDER_CHUNKS_RADIUS; dz++) {
-                            generateChunk(pcx + dx, pcz + dz);
+                    if (ck !== lastPlayerChunkKey) {
+                        lastPlayerChunkKey = ck;
+                        // Удаляем устаревшие задания, сохраняя актуальные уже сгенерированные чанки.
+                        const active = [];
+                        chunkLoadQueue.forEach((job) => {
+                            if (Math.abs(job.cx - pcx) <= RENDER_CHUNKS_RADIUS && Math.abs(job.cz - pcz) <= RENDER_CHUNKS_RADIUS) active.push(job);
+                            else queuedChunks.delete(job.key);
+                        });
+                        chunkLoadQueue.length = 0;
+                        active.sort((a, b) => (Math.abs(a.cx - pcx) + Math.abs(a.cz - pcz)) - (Math.abs(b.cx - pcx) + Math.abs(b.cz - pcz)));
+                        chunkLoadQueue.push(...active);
+                        // Сначала ближние к игроку чанки, дальние добавляются постепенно.
+                        const radius = RENDER_CHUNKS_RADIUS;
+                        for (let ring = 0; ring <= radius; ring++) {
+                            for (let dx = -radius; dx <= radius; dx++) {
+                                for (let dz = -radius; dz <= radius; dz++) {
+                                    if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
+                                    const cx = pcx + dx, cz = pcz + dz;
+                                    const key = `${cx},${cz}`;
+                                    if (!generatedChunks.has(key) && !queuedChunks.has(key)) {
+                                        chunkLoadQueue.push({ cx, cz, key });
+                                        queuedChunks.add(key);
+                                    }
+                                }
+                            }
                         }
                     }
+                    // По одному чанку за вызов: генерация не блокирует кадр целой областью.
+                    const currentX = Math.floor(px / CHUNK_SIZE);
+                    const currentZ = Math.floor(pz / CHUNK_SIZE);
+                    while (chunkLoadQueue.length) {
+                        const job = chunkLoadQueue.shift();
+                        queuedChunks.delete(job.key);
+                        if (Math.abs(job.cx - currentX) > RENDER_CHUNKS_RADIUS || Math.abs(job.cz - currentZ) > RENDER_CHUNKS_RADIUS) continue;
+                        if (generateChunk(job.cx, job.cz) && worldReady) addChunkInstances(job.cx, job.cz);
+                        break;
+                    }
+                }
+
+                function scheduleBlockSceneRebuild() {
+                    worldDirty = true;
+                    if (!worldReady || blockSceneRebuildScheduled) return;
+                    blockSceneRebuildScheduled = true;
+                    requestAnimationFrame(() => {
+                        blockSceneRebuildScheduled = false;
+                        if (worldDirty) rebuildWorldInstances();
+                    });
+                }
+
+                function addChunkInstances(cx, cz) {
+                    const startX = cx * CHUNK_SIZE;
+                    const startZ = cz * CHUNK_SIZE;
+                    const endX = startX + CHUNK_SIZE;
+                    const endZ = startZ + CHUNK_SIZE;
+                    const cells = [];
+                    for (let x = startX - 2; x < endX + 2; x++) {
+                        for (let z = startZ - 2; z < endZ + 2; z++) {
+                            for (let y = -10; y <= 80; y++) {
+                                const key = keyOf(x, y, z);
+                                const type = worldMap.get(key);
+                                if (type && !blockInstanceMap.has(key) && !dynamicBlockMeshes.has(key)) cells.push([type, x, y, z]);
+                            }
+                        }
+                    }
+                    if (!cells.length) return;
+                    const batches = {};
+                    cells.forEach(([type, x, y, z]) => {
+                        const def = BLOCK_TYPES[type];
+                        if (!def?.materials || type === 'monitor') return;
+                        if (!batches[type]) batches[type] = [];
+                        batches[type].push([x, y, z]);
+                    });
+                    const dummy = new THREE.Object3D();
+                    Object.entries(batches).forEach(([type, positions]) => {
+                        const def = BLOCK_TYPES[type];
+                        const geo = type === 'torch' ? new THREE.BoxGeometry(0.75, 0.75, 0.75)
+                            : (type === 'camera_block' ? new THREE.BoxGeometry(0.42, 0.36, 0.55)
+                                : (type === 'door' ? new THREE.BoxGeometry(1, 2, 0.18)
+                                    : (type === 'bed' ? new THREE.BoxGeometry(1, 0.55, 2) : (def.isThinLayer ? snowLayerGeo : unitBoxGeo))));
+                        const mesh = new THREE.InstancedMesh(geo, def.materials, positions.length);
+                        mesh.castShadow = true;
+                        mesh.receiveShadow = false;
+                        positions.forEach(([x, y, z], index) => {
+                            const key = keyOf(x, y, z);
+                            dummy.position.set(x, def.isThinLayer ? y - 0.43 : y, z);
+                            if (type === 'torch') dummy.position.y = y - 0.175;
+                            else if (type === 'door') dummy.position.y = y + 0.5;
+                            else if (type === 'bed') { dummy.position.y = y - 0.225; dummy.position.z = z + 0.5; }
+                            dummy.scale.set(1, 1, 1);
+                            dummy.rotation.set(0, 0, 0);
+                            dummy.updateMatrix();
+                            mesh.setMatrixAt(index, dummy.matrix);
+                            blockInstanceMap.set(key, { mesh, idx: index });
+                        });
+                        mesh.instanceMatrix.needsUpdate = true;
+                        scene.add(mesh);
+                        chunkInstanceGroups.push(mesh);
+                    });
                 }
 
                 function rebuildWorldInstances() {
@@ -2199,6 +2304,9 @@
                         scene.remove(instancedGroups[t]);
                         delete instancedGroups[t];
                     });
+                    chunkInstanceGroups.forEach((mesh) => scene.remove(mesh));
+                    chunkInstanceGroups.length = 0;
+                    blockInstanceMap.clear();
 
                     const buckets = {};
                     const pcx = Math.floor(player.pos.x / CHUNK_SIZE);
@@ -2236,7 +2344,6 @@
                         const list = buckets[type];
                         const def = BLOCK_TYPES[type];
                         if (!def || !def.materials || list.length === 0) return;
-
                         if (type === 'monitor') {
                             const monSet = new Set(list.map(([x, y, z]) => keyOf(x, y, z)));
                             const vis = new Set();
@@ -30680,6 +30787,10 @@
                     } catch (e) {}
                     worldMap.clear();
                     generatedChunks.clear();
+                    chunkLoadQueue.length = 0;
+                    queuedChunks.clear();
+                    lastPlayerChunkKey = '';
+                    worldReady = false;
                     entities.length = 0;
                     registeredFemaleMeshes.length = 0;
                     if (scene) {
@@ -30691,6 +30802,17 @@
                 window.resetOfflineWorld = () => {
                     worldMap.clear();
                     generatedChunks.clear();
+                    chunkLoadQueue.length = 0;
+                    queuedChunks.clear();
+                    lastPlayerChunkKey = '';
+                    worldReady = false;
+                    Object.keys(instancedGroups).forEach((type) => { scene.remove(instancedGroups[type]); delete instancedGroups[type]; });
+                    chunkInstanceGroups.forEach((mesh) => scene.remove(mesh));
+                    chunkInstanceGroups.length = 0;
+                    blockInstanceMap.clear();
+                    dynamicBlockMeshes.forEach((mesh) => scene.remove(mesh));
+                    dynamicBlockMeshes.clear();
+                    if (window._mergedMonitors) window._mergedMonitors.forEach((mesh) => scene.remove(mesh));
                     offlineBlockChanges.clear();
                     player.pos.set(0, 4.5, 0);
                     player.vel.set(0, 0, 0);
@@ -30961,7 +31083,10 @@
                         if (coordsDisplay) coordsDisplay.textContent = `${Math.round(player.pos.x)},${Math.round(player.pos.y)},${Math.round(player.pos.z)}`;
                     }
 
-                    if (worldDirty) rebuildWorldInstances();
+                    if (worldDirty) {
+                        if (!worldReady || !isWebGLMode) rebuildWorldInstances();
+                        else scheduleBlockSceneRebuild();
+                    }
 
                     // Во время 3-секундной загрузки мира игрок и персонажи заморожены
                     if (window.isWorldLoading) {
