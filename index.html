@@ -30754,7 +30754,6 @@
                 let lastTime = performance.now();
                 let frames = 0;
                 let fpsTimer = 0;
-                let perfLogTimer = 0;
 
                 function poseRightArmToThirdArm(rig, pos01) {
                     if (!rig || !rig.root || !rig.rightArmPivot || !rig.thirdArmPivot || !rig.thirdArmTip) return;
@@ -30958,11 +30957,6 @@
                         const currentFps = Math.round(frames / fpsTimer);
                         if (fpsDisplay) fpsDisplay.textContent = String(currentFps);
                         frames = 0;
-                        perfLogTimer += fpsTimer;
-                        if (window.gameLog && perfLogTimer >= 5) {
-                            window.gameLog('debug', 'Производительность', { fps: currentFps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
-                            perfLogTimer = 0;
-                        }
                         fpsTimer = 0;
                         if (coordsDisplay) coordsDisplay.textContent = `${Math.round(player.pos.x)},${Math.round(player.pos.y)},${Math.round(player.pos.z)}`;
                     }
