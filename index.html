@@ -31,6 +31,12 @@
             inset: 0;
             z-index: 1;
         }
+        #debug-console { position:fixed; z-index:130; left:12px; right:12px; bottom:12px; max-height:min(46vh,360px); display:none; flex-direction:column; overflow:hidden; color:#dbeafe; background:rgba(2,6,23,.96); border:1px solid rgba(148,163,184,.45); border-radius:12px; box-shadow:0 12px 40px #0009; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+        #debug-console.open { display:flex; }
+        #debug-console-list { overflow:auto; padding:8px 10px; white-space:pre-wrap; overflow-wrap:anywhere; }
+        .debug-row { padding:3px 0; border-bottom:1px solid #ffffff12; }
+        .debug-error { color:#fca5a5; } .debug-warn { color:#fde68a; }
+        @media (max-width:600px) { #debug-console { left:8px; right:8px; bottom:8px; max-height:40vh; } #debug-console-toggle { min-width:48px; min-height:48px; } }
         .mc-btn {
             background: linear-gradient(180deg, rgba(30, 41, 59, 0.78) 0%, rgba(15, 23, 42, 0.88) 100%);
             border: 1.5px solid rgba(255, 255, 255, 0.24);
@@ -241,6 +247,44 @@
 
     <!-- Главный 3D Canvas -->
     <canvas id="game-canvas"></canvas>
+    <button id="debug-console-toggle" type="button" aria-expanded="false" style="position:fixed;right:12px;top:12px;z-index:125;padding:10px 12px;border-radius:10px;background:#0f172add;color:#fff;border:1px solid #ffffff44;font-weight:700;touch-action:manipulation">☷ Логи</button>
+    <section id="debug-console" aria-label="Игровая консоль">
+        <header style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #ffffff22;font:600 13px Inter,sans-serif"><span>Подробные логи игры</span><button id="debug-console-clear" type="button" style="padding:5px 9px;border-radius:7px;background:#334155;color:#fff">Очистить</button></header>
+        <div id="debug-console-list" role="log" aria-live="polite"></div>
+    </section>
+    <script>
+        (() => {
+            const panel = document.getElementById('debug-console');
+            const list = document.getElementById('debug-console-list');
+            const toggle = document.getElementById('debug-console-toggle');
+            const limit = 250;
+            window.gameLog = (level, message, details) => {
+                const row = document.createElement('div');
+                row.className = `debug-row debug-${level}`;
+                const time = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+                let extra = '';
+                if (details !== undefined) {
+                    try { extra = ` ${typeof details === 'string' ? details : JSON.stringify(details)}`; }
+                    catch (_) { extra = ' [подробности недоступны]'; }
+                }
+                row.textContent = `[${time}] [${level.toUpperCase()}] ${message}${extra}`;
+                list.appendChild(row);
+                while (list.children.length > limit) list.firstElementChild.remove();
+                list.scrollTop = list.scrollHeight;
+            };
+            toggle.addEventListener('click', () => {
+                const open = panel.classList.toggle('open');
+                toggle.setAttribute('aria-expanded', String(open));
+                if (open) window.gameLog('info', 'Консоль открыта', { userAgent: navigator.userAgent, screen: `${innerWidth}x${innerHeight}`, pixelRatio: devicePixelRatio });
+            });
+            document.getElementById('debug-console-clear').addEventListener('click', () => { list.replaceChildren(); window.gameLog('info', 'Логи очищены'); });
+            window.addEventListener('error', (event) => window.gameLog('error', event.message || 'Ошибка скрипта', { file: event.filename, line: event.lineno, column: event.colno, stack: event.error?.stack }));
+            window.addEventListener('unhandledrejection', (event) => window.gameLog('error', 'Необработанная ошибка Promise', { reason: String(event.reason), stack: event.reason?.stack }));
+            window.addEventListener('online', () => window.gameLog('info', 'Сеть подключена'));
+            window.addEventListener('offline', () => window.gameLog('warn', 'Сеть отключена'));
+            window.gameLog('info', 'Страница загружена', { screen: `${innerWidth}x${innerHeight}`, pixelRatio: devicePixelRatio, touch: navigator.maxTouchPoints > 0 });
+        })();
+    </script>
 
     <!-- Лёгкий баннер запуска (скрыт до нажатия Играть / Персонаж) -->
     <div id="loading-screen" style="display:none;" class="fixed inset-0 z-[115] flex flex-col items-center justify-center bg-slate-950/90 text-white p-6 text-center transition-opacity duration-200">
@@ -605,21 +649,21 @@
                 <div class="bg-black/35 p-3.5 rounded-xl border border-pink-400/45">
                     <div class="flex justify-between items-center mb-1.5">
                         <span class="text-sm font-bold text-pink-300">🎀 Размер круглой груди девочек</span>
-                        <span id="val-anime-bust" class="font-mono text-xs bg-pink-500/25 border border-pink-400/50 text-pink-200 px-2 py-0.5 rounded-md">0.70x</span>
+                        <span id="val-anime-bust" class="font-mono text-xs bg-pink-500/25 border border-pink-400/50 text-pink-200 px-2 py-0.5 rounded-md">0.90x</span>
                     </div>
-                    <input id="slider-anime-bust" type="range" min="0" max="10" step="0.1" value="0.7" class="mc-slider">
+                    <input id="slider-anime-bust" type="range" min="0" max="10" step="0.1" value="0.9" class="mc-slider">
                     <div class="grid grid-cols-3 gap-2 mt-2 text-[11px]">
                         <div>
-                            <div class="flex justify-between text-pink-200"><span>X:</span><span id="val-anime-bust-x">-0.02</span></div>
-                            <input id="slider-anime-bust-x" type="range" min="-0.25" max="0.25" step="0.01" value="-0.02" class="mc-slider">
+                            <div class="flex justify-between text-pink-200"><span>X:</span><span id="val-anime-bust-x">0.00</span></div>
+                            <input id="slider-anime-bust-x" type="range" min="-0.25" max="0.25" step="0.01" value="0.00" class="mc-slider">
                         </div>
                         <div>
-                            <div class="flex justify-between text-pink-200"><span>Y:</span><span id="val-anime-bust-y">-0.01</span></div>
-                            <input id="slider-anime-bust-y" type="range" min="-0.35" max="0.35" step="0.01" value="-0.01" class="mc-slider">
+                            <div class="flex justify-between text-pink-200"><span>Y:</span><span id="val-anime-bust-y">0.03</span></div>
+                            <input id="slider-anime-bust-y" type="range" min="-0.35" max="0.35" step="0.01" value="0.03" class="mc-slider">
                         </div>
                         <div>
-                            <div class="flex justify-between text-pink-200"><span>Z:</span><span id="val-anime-bust-z">-0.04</span></div>
-                            <input id="slider-anime-bust-z" type="range" min="-0.25" max="0.25" step="0.01" value="-0.04" class="mc-slider">
+                            <div class="flex justify-between text-pink-200"><span>Z:</span><span id="val-anime-bust-z">-0.02</span></div>
+                            <input id="slider-anime-bust-z" type="range" min="-0.25" max="0.25" step="0.01" value="-0.02" class="mc-slider">
                         </div>
                     </div>
                     <div class="mt-2 flex items-center justify-between gap-2 text-[11px]">
@@ -650,26 +694,26 @@
                     <input id="slider-anime-butt" type="range" min="0.0" max="6.0" step="0.1" value="1.2" class="mc-slider">
                     <div class="grid grid-cols-3 gap-2 mt-2 text-[11px]">
                         <div>
-                            <div class="flex justify-between text-rose-200"><span>X:</span><span id="val-anime-butt-x">0.03</span></div>
-                            <input id="slider-anime-butt-x" type="range" min="-0.25" max="0.25" step="0.01" value="0.03" class="mc-slider">
+                            <div class="flex justify-between text-rose-200"><span>X:</span><span id="val-anime-butt-x">0.00</span></div>
+                            <input id="slider-anime-butt-x" type="range" min="-0.25" max="0.25" step="0.01" value="0.00" class="mc-slider">
                         </div>
                         <div>
-                            <div class="flex justify-between text-rose-200"><span>Y:</span><span id="val-anime-butt-y">0.06</span></div>
-                            <input id="slider-anime-butt-y" type="range" min="-0.35" max="0.25" step="0.01" value="0.06" class="mc-slider">
+                            <div class="flex justify-between text-rose-200"><span>Y:</span><span id="val-anime-butt-y">0.00</span></div>
+                            <input id="slider-anime-butt-y" type="range" min="-0.35" max="0.25" step="0.01" value="0.00" class="mc-slider">
                         </div>
                         <div>
-                            <div class="flex justify-between text-rose-200"><span>Z:</span><span id="val-anime-butt-z">0.13</span></div>
-                            <input id="slider-anime-butt-z" type="range" min="-0.25" max="0.25" step="0.01" value="0.13" class="mc-slider">
+                            <div class="flex justify-between text-rose-200"><span>Z:</span><span id="val-anime-butt-z">0.07</span></div>
+                            <input id="slider-anime-butt-z" type="range" min="-0.25" max="0.25" step="0.01" value="0.07" class="mc-slider">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2 mt-2 text-[11px]">
                         <div>
-                            <div class="flex justify-between text-pink-200"><span>Тряска груди:</span><span id="val-bust-jiggle">1.00</span></div>
-                            <input id="slider-bust-jiggle" type="range" min="0.0" max="3.0" step="0.1" value="1.0" class="mc-slider">
+                            <div class="flex justify-between text-pink-200"><span>Тряска груди:</span><span id="val-bust-jiggle">0.70</span></div>
+                            <input id="slider-bust-jiggle" type="range" min="0.0" max="3.0" step="0.1" value="0.7" class="mc-slider">
                         </div>
                         <div>
-                            <div class="flex justify-between text-rose-200"><span>Тряска попы:</span><span id="val-butt-jiggle">0.40</span></div>
-                            <input id="slider-butt-jiggle" type="range" min="0.0" max="3.0" step="0.1" value="0.4" class="mc-slider">
+                            <div class="flex justify-between text-rose-200"><span>Тряска попы:</span><span id="val-butt-jiggle">0.30</span></div>
+                            <input id="slider-butt-jiggle" type="range" min="0.0" max="3.0" step="0.1" value="0.3" class="mc-slider">
                         </div>
                     </div>
                     <div class="mt-2 flex items-center justify-between gap-2 text-[11px]">
@@ -1290,17 +1334,17 @@
                 const dynamicBlockMeshes = new Map();
                 const _zeroMat4 = new THREE.Matrix4();
                 _zeroMat4.makeScale(0, 0, 0);
-                let animeBustScale = 0.70;
-                let animeBustX = -0.02;
-                let animeBustY = -0.01;
-                let animeBustZ = -0.04;
+                let animeBustScale = 0.90;
+                let animeBustX = 0.00;
+                let animeBustY = 0.03;
+                let animeBustZ = -0.02;
                 let animeWaistScale = 0.72;
                 let animeButtScale = 1.20;
-                let animeButtX = 0.03;
-                let animeButtY = 0.06;
-                let animeButtZ = 0.13;
-                let animeBustJiggleMult = 1.00;
-                let animeButtJiggleMult = 0.50;
+                let animeButtX = 0.00;
+                let animeButtY = 0.00;
+                let animeButtZ = 0.07;
+                let animeBustJiggleMult = 0.70;
+                let animeButtJiggleMult = 0.30;
                 let animeBustDeformMode = 'classic';
                 let animeButtDeformMode = 'dent';
                 let buttDeformTrigger = 0.18;
@@ -1505,13 +1549,21 @@
                     powerPreference: 'default',
                     failIfMajorPerformanceCaveat: false
                 });
+                const mobileGraphics = (('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 768);
+                const maxPixelRatio = mobileGraphics ? 1.35 : 1.75;
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
                 renderer.setSize(window.innerWidth, window.innerHeight);
-                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                if (window.gameLog) window.gameLog('info', 'Графика настроена', { device: mobileGraphics ? 'mobile' : 'desktop', pixelRatio: renderer.getPixelRatio(), viewport: `${innerWidth}x${innerHeight}`, renderer: renderer.capabilities?.isWebGL2 ? 'WebGL2' : 'WebGL' });
 
+                let resizeFrame = 0;
                 window.onresize = () => {
-                    camera.aspect = window.innerWidth / window.innerHeight;
-                    camera.updateProjectionMatrix();
-                    renderer.setSize(window.innerWidth, window.innerHeight);
+                    cancelAnimationFrame(resizeFrame);
+                    resizeFrame = requestAnimationFrame(() => {
+                        camera.aspect = window.innerWidth / window.innerHeight;
+                        camera.updateProjectionMatrix();
+                        renderer.setSize(window.innerWidth, window.innerHeight);
+                        if (window.gameLog) window.gameLog('debug', 'Размер экрана изменён', { width: innerWidth, height: innerHeight });
+                    });
                 };
 
                 // Освещение (сбалансированный свет, чтобы тени были хорошо видны)
@@ -1749,7 +1801,8 @@
                     bartender_egg: { name: 'Яйцо Розалин', isSpawnEgg: true, spawnPreset: 'bartender_girl', icon: makePixelTexture('#f472b6','#27272a').dataUrl },
                     mitsuri_egg: { name: 'Яйцо Мицури', isSpawnEgg: true, spawnPreset: 'mitsuri', icon: makePixelTexture('#f472b6','#4ade80').dataUrl },
                     custom_girl_egg: { name: 'Яйцо Нового персонажа', isSpawnEgg: true, spawnPreset: 'custom_girl', icon: makePixelTexture('#f472b6','#60a5fa').dataUrl },
-                    nieko_egg: { name: 'Яйцо Нико (Nieko)', isSpawnEgg: true, spawnPreset: 'nieko', icon: makePixelTexture('#f9a8d4','#a855f7').dataUrl }
+                    nieko_egg: { name: 'Яйцо Нико (Nieko)', isSpawnEgg: true, spawnPreset: 'nieko', icon: makePixelTexture('#f9a8d4','#a855f7').dataUrl },
+                    prinz_eugen_egg: { name: 'Яйцо Принц Ойген', isSpawnEgg: true, spawnPreset: 'prinz_eugen', icon: makePixelTexture('#e2e8f0','#dc2626').dataUrl }
                 };
 
                 const hotbar = ['grass', 'planks', 'stone', 'camera_block', 'monitor', 'door', 'bed', 'pink', 'sheep_egg'];
@@ -2371,6 +2424,7 @@
                 const PRESETS = {
                     custom_girl: { name: 'Новый персонаж', silhouette: 'female', glbUrl: 'models/model_rigged.glb?v=2', outfit: 'dress', skinColor: '#e2c5b6', hairColor: '#7b1121', eyeColor: '#3b2f8f', shirtColor: '#18181b', pantsColor: '#18181b', hairStyle: 'long' },
                     nieko: { name: 'Нико (Nieko)', silhouette: 'female', glbUrl: 'models/nieko.glb?v=2', outfit: 'dress', skinColor: '#f5d0c5', hairColor: '#f472b6', eyeColor: '#a855f7', shirtColor: '#18181b', pantsColor: '#18181b', hairStyle: 'long' },
+                    prinz_eugen: { name: 'Принц Ойген', silhouette: 'female', glbUrl: 'models/prinz_eugen.glb?v=1', outfit: 'dress', skinColor: '#f5d8ce', hairColor: '#e2e8f0', eyeColor: '#f59e0b', shirtColor: '#18181b', pantsColor: '#18181b', hairStyle: 'long' },
                     mitsuri: { silhouette: 'female', outfit: 'dress', skinColor: '#f5d0c5', hairColor: '#f472b6', eyeColor: '#4ade80', shirtColor: '#f8fafc', pantsColor: '#3b0764', hairStyle: 'long' },
                     bartender_girl: { silhouette: 'female', outfit: 'dress', skinColor: '#f5d0c5', hairColor: '#f472b6', eyeColor: '#ec4899', shirtColor: '#27272a', pantsColor: '#3f3f46', hairStyle: 'long' },
                     bald_man: {
@@ -26621,7 +26675,8 @@
                             gltfLoader.load(cfg.glbUrl, (gltf) => {
                                 const model = gltf.scene;
                                 model.rotation.x = 0;
-                                model.scale.setScalar(1.18);
+                                const isPrinzEugen = /prinz_eugen/i.test((cfg && cfg.glbUrl) || '');
+                                model.scale.setScalar(isPrinzEugen ? 0.85 : 1.18);
                                 model.position.set(0, 0, 0);
                                 model.updateMatrixWorld(true);
                                 model.traverse((o) => {
@@ -26675,18 +26730,20 @@
                                         else if (/^(Head_|J_Bip_C_Head_\d+$)/i.test(n) && !bones.head) saveBone('head');
                                         else if (/^(LeftEye_|J_Adj_L_FaceEye_\d+$)/i.test(n) && !bones.eyeL) saveBone('eyeL');
                                         else if (/^(RightEye_|J_Adj_R_FaceEye_\d+$)/i.test(n) && !bones.eyeR) saveBone('eyeR');
-                                        else if (/^(Upper_arm_L|J_Bip_L_UpperArm_\d+$)/i.test(n) && !bones.armL) saveBone('armL');
-                                        else if (/^(Upper_arm_R|J_Bip_R_UpperArm_\d+$)/i.test(n) && !bones.armR) saveBone('armR');
-                                        else if (/^(Lower_arm_L_|J_Bip_L_LowerArm_\d+$)/i.test(n) && !bones.foreL) saveBone('foreL');
-                                        else if (/^(Lower_arm_R_|J_Bip_R_LowerArm_\d+$)/i.test(n) && !bones.foreR) saveBone('foreR');
-                                        else if (/^(Upper_leg_L|J_Bip_L_UpperLeg_\d+$)/i.test(n) && !bones.legL) saveBone('legL');
-                                        else if (/^(Upper_leg_R|J_Bip_R_UpperLeg_\d+$)/i.test(n) && !bones.legR) saveBone('legR');
-                                        else if (/^(lower_leg_L_|J_Bip_L_LowerLeg_\d+$)/i.test(n) && !bones.shinL) saveBone('shinL');
-                                        else if (/^(lower_leg_R_|J_Bip_R_LowerLeg_\d+$)/i.test(n) && !bones.shinR) saveBone('shinR');
-                                        else if (/^(Oppi_L_|J_Sec_L_Bust1_)/i.test(n) && !bones.oppiL) { bones.oppiL = o; boneBaseScale.oppiL = o.scale.clone(); }
-                                        else if (/^(Oppi_R_|J_Sec_R_Bust1_)/i.test(n) && !bones.oppiR) { bones.oppiR = o; boneBaseScale.oppiR = o.scale.clone(); }
-                                        else if (/^(Hand_L_|J_Bip_L_Hand_\d+$)/i.test(n) && !bones.handL) { saveBone('handL'); leftArmTrigger.position.set(0, 0.05, 0); o.add(leftArmTrigger); }
-                                        else if (/^(Hand_R_|J_Bip_R_Hand_\d+$)/i.test(n) && !bones.handR) { saveBone('handR'); rightArmTrigger.position.set(0, 0.05, 0); o.add(rightArmTrigger); }
+                                        else if (/^(Upper_arm_L|J_Bip_L_UpperArm_\d+$|Arm\.L_)/i.test(n) && !bones.armL) saveBone('armL');
+                                        else if (/^(Upper_arm_R|J_Bip_R_UpperArm_\d+$|Arm\.R_)/i.test(n) && !bones.armR) saveBone('armR');
+                                        else if (/^(Lower_arm_L_|J_Bip_L_LowerArm_\d+$|Elbow\.L_)/i.test(n) && !bones.foreL) saveBone('foreL');
+                                        else if (/^(Lower_arm_R_|J_Bip_R_LowerArm_\d+$|Elbow\.R_)/i.test(n) && !bones.foreR) saveBone('foreR');
+                                        else if (/^(Upper_leg_L|J_Bip_L_UpperLeg_\d+$|Thigh\.L_)/i.test(n) && !bones.legL) saveBone('legL');
+                                        else if (/^(Upper_leg_R|J_Bip_R_UpperLeg_\d+$|Thigh\.R_)/i.test(n) && !bones.legR) saveBone('legR');
+                                        else if (/^(lower_leg_L_|J_Bip_L_LowerLeg_\d+$|Leg\.L_)/i.test(n) && !bones.shinL) saveBone('shinL');
+                                        else if (/^(lower_leg_R_|J_Bip_R_LowerLeg_\d+$|Leg\.R_)/i.test(n) && !bones.shinR) saveBone('shinR');
+                                        else if (/^(Oppi_L_|J_Sec_L_Bust1_|Boob\.?L_(?!end))/i.test(n) && !bones.oppiL) { bones.oppiL = o; boneBaseScale.oppiL = o.scale.clone(); }
+                                        else if (/^(Oppi_R_|J_Sec_R_Bust1_|Boob\.?R_(?!end))/i.test(n) && !bones.oppiR) { bones.oppiR = o; boneBaseScale.oppiR = o.scale.clone(); }
+                                        else if (/^Butt\.?L_(?!end)/i.test(n) && !bones.buttL) { bones.buttL = o; boneBaseScale.buttL = o.scale.clone(); }
+                                        else if (/^Butt\.?R_(?!end)/i.test(n) && !bones.buttR) { bones.buttR = o; boneBaseScale.buttR = o.scale.clone(); }
+                                        else if (/^(Hand_L_|J_Bip_L_Hand_\d+$|Wrist\.L_)/i.test(n) && !bones.handL) { saveBone('handL'); leftArmTrigger.position.set(0, 0.05, 0); o.add(leftArmTrigger); }
+                                        else if (/^(Hand_R_|J_Bip_R_Hand_\d+$|Wrist\.R_)/i.test(n) && !bones.handR) { saveBone('handR'); rightArmTrigger.position.set(0, 0.05, 0); o.add(rightArmTrigger); }
                                         else if (/^(Thumb|Index|Middle|Ring|Little)\s+(Proximal|Intermediate|Distal)\.[LR]/i.test(n)) {
                                             fingerBones.push({
                                                 bone: o,
@@ -26833,6 +26890,71 @@
                                         }
                                         if (bones.eyeR) {
                                             applyCharSpaceRot('eyeR', isShakingNow ? -0.22 : 0, 0, 0);
+                                        }
+                                        // Always-visible X-ray debug markers on bust/butt bones + strong visible jiggle
+                                        const ensureBoneDot = (key, bone, colorHex) => {
+                                            const host = (rigObj && rigObj.group) || model;
+                                            if (!bone || !host) return;
+                                            if (!host.userData) host.userData = {};
+                                            let dot = host.userData['_jiggleDot_' + key];
+                                            if (!dot) {
+                                                dot = new THREE.Mesh(
+                                                    new THREE.SphereGeometry(0.10, 14, 12),
+                                                    new THREE.MeshBasicMaterial({ color: colorHex, depthTest: false, depthWrite: false, fog: false, transparent: true, opacity: 0.95 })
+                                                );
+                                                dot.renderOrder = 9999;
+                                                dot.frustumCulled = false;
+                                                host.add(dot);
+                                                host.userData['_jiggleDot_' + key] = dot;
+                                            }
+                                            if (!ensureBoneDot._tmp) ensureBoneDot._tmp = new THREE.Vector3();
+                                            bone.getWorldPosition(ensureBoneDot._tmp);
+                                            host.worldToLocal(ensureBoneDot._tmp);
+                                            dot.position.copy(ensureBoneDot._tmp);
+                                        };
+                                        const isPrinzJiggle = /prinz_eugen/i.test((cfg && cfg.glbUrl) || '');
+                                        if (isPrinzJiggle && ((bones.oppiL && boneBaseScale.oppiL) || (bones.oppiR && boneBaseScale.oppiR))) {
+                                            ensureBoneDot('oppiL', bones.oppiL, 0x00e5ff);
+                                            ensureBoneDot('oppiR', bones.oppiR, 0x00e5ff);
+                                            const bMul = Math.max(0.4, Math.min(2.5, typeof animeBustScale !== 'undefined' ? animeBustScale : 1));
+                                            const bjMul = typeof animeBustJiggleMult !== 'undefined' ? animeBustJiggleMult : 1;
+                                            let jWave = 0;
+                                            if (isShakingNow) {
+                                                const pt = typeof shakePhase !== 'undefined' ? shakePhase : performance.now() * 0.016;
+                                                jWave = Math.sin(pt - 0.45) * 0.72 * bjMul;
+                                            } else if (Math.abs(glbWalkSwing) > 0.01) {
+                                                jWave = glbWalkSwing * 0.35 * bjMul;
+                                            }
+                                            if (bones.oppiL && boneBaseScale.oppiL) {
+                                                const bs = boneBaseScale.oppiL;
+                                                bones.oppiL.scale.set(bs.x * bMul * (1 + Math.abs(jWave) * 0.30), bs.y * bMul * Math.max(0.35, 1 - jWave), bs.z * bMul * Math.max(0.35, 1 + jWave));
+                                            }
+                                            if (bones.oppiR && boneBaseScale.oppiR) {
+                                                const bs = boneBaseScale.oppiR;
+                                                bones.oppiR.scale.set(bs.x * bMul * (1 + Math.abs(jWave) * 0.30), bs.y * bMul * Math.max(0.35, 1 - jWave), bs.z * bMul * Math.max(0.35, 1 + jWave));
+                                            }
+                                        }
+                                        // Animate built-in GLB butt bones (Butt.L_*, Butt.R_*) if present
+                                        if (isPrinzJiggle && ((bones.buttL && boneBaseScale.buttL) || (bones.buttR && boneBaseScale.buttR))) {
+                                            ensureBoneDot('buttL', bones.buttL, 0xfde047);
+                                            ensureBoneDot('buttR', bones.buttR, 0xfde047);
+                                            const btMul = Math.max(0.4, Math.min(2.5, typeof animeButtScale !== 'undefined' ? animeButtScale : 1));
+                                            const btjMul = typeof animeButtJiggleMult !== 'undefined' ? animeButtJiggleMult : 1;
+                                            let btWave = 0;
+                                            if (isShakingNow) {
+                                                const pt = typeof shakePhase !== 'undefined' ? shakePhase : performance.now() * 0.016;
+                                                btWave = Math.sin(pt - 0.65) * 0.82 * btjMul;
+                                            } else if (Math.abs(glbWalkSwing) > 0.01) {
+                                                btWave = glbWalkSwing * 0.40 * btjMul;
+                                            }
+                                            if (bones.buttL && boneBaseScale.buttL) {
+                                                const bs = boneBaseScale.buttL;
+                                                bones.buttL.scale.set(bs.x * btMul * (1 + Math.abs(btWave) * 0.45), bs.y * btMul * Math.max(0.35, 1 - btWave), bs.z * btMul * Math.max(0.35, 1 + btWave));
+                                            }
+                                            if (bones.buttR && boneBaseScale.buttR) {
+                                                const bs = boneBaseScale.buttR;
+                                                bones.buttR.scale.set(bs.x * btMul * (1 + Math.abs(btWave) * 0.45), bs.y * btMul * Math.max(0.35, 1 - btWave), bs.z * btMul * Math.max(0.35, 1 + btWave));
+                                            }
                                         }
                                         // Default Nieko (2nd GLB) arm pose when grabbed (F) or in G-mode (fb); normal when walking
                                         const isNiekoGlb = /nieko/i.test((cfg && cfg.glbUrl) || '');
@@ -28651,8 +28773,8 @@
                         applyThirdArmSettings();
                     }
                     if (shakeMode === 'ud') {
-                        heldOffsetY = -0.65;
-                        heldOffsetZ = 0.40;
+                        heldOffsetY = -0.80;
+                        heldOffsetZ = 0.60;
                         heldRotDegZ = 0;
                         heldRotDegX = -110;
                         heldRotDegY = -180;
@@ -28668,8 +28790,8 @@
                             playerRig.thirdArmPivot.rotation.x = (thirdArmUdAngleDeg * Math.PI) / 180;
                         }
                     } else if (shakeMode === 'ud2') {
-                        heldOffsetY = -0.35;
-                        heldOffsetZ = 0.50;
+                        heldOffsetY = -0.50;
+                        heldOffsetZ = 0.45;
                         heldRotDegZ = 180;
                         heldRotDegX = -70;
                         heldRotDegY = 0;
@@ -30126,17 +30248,19 @@
                     mp.ws=ws;
                     ws.onopen=()=>{
                         mp.connected=true;
+                        if (window.gameLog) window.gameLog('info', 'Подключено к серверу', { url: wsUrl, playerId: mp.playerId });
                         if(window._pingTimer) clearInterval(window._pingTimer);
                         window._pingTimer = setInterval(()=>{ if(mp.connected) mpBroadcast({type:'ping',t:Date.now()}); }, 5000);
                     };
-                    ws.onmessage=(ev)=>{ try{ applyMpMessage(JSON.parse(ev.data)); }catch(e){} };
+                    ws.onmessage=(ev)=>{ try{ applyMpMessage(JSON.parse(ev.data)); }catch(e){ if (window.gameLog) window.gameLog('error', 'Не удалось обработать сообщение сервера', { error: String(e), sample: String(ev.data).slice(0, 300) }); } };
                     ws.onclose=()=>{
                         mp.connected=false;
+                        if (window.gameLog) window.gameLog('warn', 'Связь с сервером закрыта; повторное подключение через 2 секунды');
                         if(window._pilaksasaWs===ws) window._pilaksasaWs=null;
                         mpSetStatus('Отключено — переподключение...');
                         mp.reconnectTimer=setTimeout(mpConnect,2000);
                     };
-                    ws.onerror=()=>{ mpSetStatus('Ошибка сервера'); };
+                    ws.onerror=()=>{ mpSetStatus('Ошибка сервера'); if (window.gameLog) window.gameLog('error', 'Ошибка WebSocket', { url: wsUrl, readyState: ws.readyState }); };
                 }
                 const mpReconnectBtn=document.getElementById('mp-reconnect');
                 const mpNickInput = document.getElementById('mp-nick');
@@ -30624,6 +30748,7 @@
                 let lastTime = performance.now();
                 let frames = 0;
                 let fpsTimer = 0;
+                let perfLogTimer = 0;
 
                 function poseRightArmToThirdArm(rig, pos01) {
                     if (!rig || !rig.root || !rig.rightArmPivot || !rig.thirdArmPivot || !rig.thirdArmTip) return;
@@ -30824,8 +30949,14 @@
                         }
                     }
                     if (fpsTimer >= 0.5) {
-                        if (fpsDisplay) fpsDisplay.textContent = String(Math.round(frames / fpsTimer));
+                        const currentFps = Math.round(frames / fpsTimer);
+                        if (fpsDisplay) fpsDisplay.textContent = String(currentFps);
                         frames = 0;
+                        perfLogTimer += fpsTimer;
+                        if (window.gameLog && perfLogTimer >= 5) {
+                            window.gameLog('debug', 'Производительность', { fps: currentFps, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures });
+                            perfLogTimer = 0;
+                        }
                         fpsTimer = 0;
                         if (coordsDisplay) coordsDisplay.textContent = `${Math.round(player.pos.x)},${Math.round(player.pos.y)},${Math.round(player.pos.z)}`;
                     }
@@ -31796,6 +31927,7 @@
             // Отложенный запуск 3D-движка (не грузим игру сразу при открытии страницы)
             window._gameBooted = false;
             window.bootGameEngine = function (onReady) {
+                if (window.gameLog) window.gameLog('info', 'Запуск игрового движка начат', { threeAvailable: !!window.THREE, viewport: `${innerWidth}x${innerHeight}` });
                 if (window._gameBooted) {
                     if (typeof onReady === 'function') onReady();
                     return;
@@ -31804,7 +31936,8 @@
                 if (loadingScreen) loadingScreen.style.display = 'flex';
                 try {
                     startGameEngine();
-                } catch (_) {
+                } catch (error) {
+                    if (window.gameLog) window.gameLog('error', 'Ошибка запуска движка', { message: error.message, stack: error.stack });
                     hideLoadingScreen();
                 }
                 if (typeof onReady === 'function') setTimeout(onReady, 60);
@@ -31824,7 +31957,9 @@
                             webglUpgraded = true;
                             try {
                                 startGameEngine();
-                            } catch (_) {
+                                if (window.gameLog) window.gameLog('info', 'Подключена WebGL графика', { version: window.THREE.REVISION });
+                            } catch (error) {
+                                if (window.gameLog) window.gameLog('error', 'Не удалось включить WebGL; используется резервный рендерер', { message: error.message, stack: error.stack });
                                 window.THREE = createSoftware3DShim();
                                 startGameEngine();
                             }
