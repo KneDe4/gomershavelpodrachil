@@ -28,14 +28,22 @@ const state = {
 let nextPlayerNum = 1;
 
 const server = http.createServer((req, res) => {
-  if (req.url === '/models/fenwillow.glb') {
-    fs.readFile(path.join(__dirname, 'models', 'fenwillow.glb'), (err, data) => {
+  if (req.url && req.url.startsWith('/models/')) {
+    const rel = decodeURIComponent(req.url.slice('/models/'.length).split('?')[0]).replace(/^\/+/, '');
+    const modelsDir = path.join(__dirname, 'models');
+    const filePath = path.resolve(modelsDir, rel);
+    if (!filePath.startsWith(modelsDir + path.sep)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden');
+      return;
+    }
+    fs.readFile(filePath, (err, data) => {
       if (err) {
         res.writeHead(404, { 'Content-Type': 'text/plain' });
         res.end('Model not found');
         return;
       }
-      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'public, max-age=86400' });
+      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-cache' });
       res.end(data);
     });
     return;
