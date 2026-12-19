@@ -1586,8 +1586,8 @@
                 dirLight.position.set(16, 28, 12);
                 dirLight.castShadow = true;
                 if (dirLight.shadow) {
-                    dirLight.shadow.mapSize.width = 2048;
-                    dirLight.shadow.mapSize.height = 2048;
+                    dirLight.shadow.mapSize.width = 1024;
+                    dirLight.shadow.mapSize.height = 1024;
                     dirLight.shadow.camera.near = 1;
                     dirLight.shadow.camera.far = 90;
                     const sBound = 32;
@@ -1866,7 +1866,7 @@
                 // =================================================================
                 const WORLD_HALF = 2000;
                 const CHUNK_SIZE = 16;
-                const RENDER_CHUNKS_RADIUS = 4; // 9x9 чанков (дальний обзор, только верхний слой)
+                const RENDER_CHUNKS_RADIUS = (('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 768) ? 2 : 3;
                 const worldMap = new Map();
                 const blockChannels = new Map();
                 const cameraDirs = new Map();
@@ -2076,14 +2076,32 @@
                 const generatedChunks = new Set();
                 const chunkLoadQueue = [];
                 const queuedChunks = new Set();
-                const chunkInstanceGroups = [];
+                const chunkInstanceGroups = new Map();
+                let lastChunkLoadAt = -Infinity;
                 const instancedGroups = {};
                 const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
                 const snowLayerGeo = new THREE.BoxGeometry(1, 0.14, 1);
+                const chunkGeometries = {
+                    torch: new THREE.BoxGeometry(0.75, 0.75, 0.75),
+                    camera_block: new THREE.BoxGeometry(0.42, 0.36, 0.55),
+                    door: new THREE.BoxGeometry(1, 2, 0.18),
+                    bed: new THREE.BoxGeometry(1, 0.55, 2)
+                };
                 let lastPlayerChunkKey = '';
 
                 function keyOf(x, y, z) {
                     return `${x},${y},${z}`;
+                }
+
+                function isBuriedTerrainBlock(x, y, z, type) {
+                    if (type !== 'stone' && type !== 'dirt' && type !== 'grass') return false;
+                    const isTerrain = (block) => block === 'stone' || block === 'dirt' || block === 'grass';
+                    return isTerrain(worldMap.get(keyOf(x + 1, y, z)))
+                        && isTerrain(worldMap.get(keyOf(x - 1, y, z)))
+                        && isTerrain(worldMap.get(keyOf(x, y + 1, z)))
+                        && isTerrain(worldMap.get(keyOf(x, y - 1, z)))
+                        && isTerrain(worldMap.get(keyOf(x, y, z + 1)))
+                        && isTerrain(worldMap.get(keyOf(x, y, z - 1)));
                 }
 
                 function removeBlockVisualOnly(x, y, z) {
@@ -2114,10 +2132,10 @@
                     let geo = def.isThinLayer ? snowLayerGeo : unitBoxGeo;
                     let yPos = def.isThinLayer ? (y - 0.43) : y;
                     let zPos = z;
-                    if (type === 'torch') { geo = new THREE.BoxGeometry(0.75, 0.75, 0.75); yPos = y - 0.175; }
-                    else if (type === 'camera_block') { geo = new THREE.BoxGeometry(0.42, 0.36, 0.55); }
-                    else if (type === 'door') { geo = new THREE.BoxGeometry(1.0, 2.0, 0.18); yPos = y + 0.5; }
-                    else if (type === 'bed') { geo = new THREE.BoxGeometry(1.0, 0.55, 2.0); yPos = y - 0.225; zPos = z + 0.5; }
+                    if (type === 'torch') { geo = chunkGeometries.torch; yPos = y - 0.175; }
+                    else if (type === 'camera_block') { geo = chunkGeometries.camera_block; }
+                    else if (type === 'door') { geo = chunkGeometries.door; yPos = y + 0.5; }
+                    else if (type === 'bed') { geo = chunkGeometries.bed; yPos = y - 0.225; zPos = z + 0.5; }
                     const m = new THREE.Mesh(geo, def.materials);
                     m.position.set(x, yPos, zPos);
                     scene.add(m);
@@ -2200,6 +2218,7 @@
                     const ck = `${pcx},${pcz}`;
                     if (ck !== lastPlayerChunkKey) {
                         lastPlayerChunkKey = ck;
+                        unloadChunksOutside(px, pz);
                         // Удаляем устаревшие задания, сохраняя актуальные уже сгенерированные чанки.
                         const active = [];
                         chunkLoadQueue.forEach((job) => {
@@ -2217,7 +2236,9 @@
                                     if (Math.max(Math.abs(dx), Math.abs(dz)) !== ring) continue;
                                     const cx = pcx + dx, cz = pcz + dz;
                                     const key = `${cx},${cz}`;
-                                    if (!generatedChunks.has(key) && !queuedChunks.has(key)) {
+                                    const alreadyBakedAtSpawn = Math.abs(cx) <= 2 && Math.abs(cz) <= 2;
+                                    const needsGeometry = !generatedChunks.has(key) || (worldReady && !alreadyBakedAtSpawn && !chunkInstanceGroups.has(key));
+                                    if (needsGeometry && !queuedChunks.has(key)) {
                                         chunkLoadQueue.push({ cx, cz, key });
                                         queuedChunks.add(key);
                                     }
@@ -2226,13 +2247,17 @@
                         }
                     }
                     // По одному чанку за вызов: генерация не блокирует кадр целой областью.
+                    const loadInterval = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) ? 100 : 60;
+                    if (performance.now() - lastChunkLoadAt < loadInterval) return;
                     const currentX = Math.floor(px / CHUNK_SIZE);
                     const currentZ = Math.floor(pz / CHUNK_SIZE);
                     while (chunkLoadQueue.length) {
                         const job = chunkLoadQueue.shift();
                         queuedChunks.delete(job.key);
                         if (Math.abs(job.cx - currentX) > RENDER_CHUNKS_RADIUS || Math.abs(job.cz - currentZ) > RENDER_CHUNKS_RADIUS) continue;
-                        if (generateChunk(job.cx, job.cz) && worldReady) addChunkInstances(job.cx, job.cz);
+                        const generatedNow = generateChunk(job.cx, job.cz);
+                        if (worldReady && (generatedNow || !chunkInstanceGroups.has(job.key))) addChunkInstances(job.cx, job.cz);
+                        lastChunkLoadAt = performance.now();
                         break;
                     }
                 }
@@ -2252,17 +2277,23 @@
                     const startZ = cz * CHUNK_SIZE;
                     const endX = startX + CHUNK_SIZE;
                     const endZ = startZ + CHUNK_SIZE;
+                    const chunkKey = `${cx},${cz}`;
                     const cells = [];
-                    for (let x = startX - 2; x < endX + 2; x++) {
-                        for (let z = startZ - 2; z < endZ + 2; z++) {
+                    const chunkKeys = new Set();
+                    const chunkMeshes = [];
+                    for (let x = startX; x < endX; x++) {
+                        for (let z = startZ; z < endZ; z++) {
                             for (let y = -10; y <= 80; y++) {
                                 const key = keyOf(x, y, z);
                                 const type = worldMap.get(key);
-                                if (type && !blockInstanceMap.has(key) && !dynamicBlockMeshes.has(key)) cells.push([type, x, y, z]);
+                                if (type && !isBuriedTerrainBlock(x, y, z, type) && !blockInstanceMap.has(key) && !dynamicBlockMeshes.has(key)) cells.push([type, x, y, z]);
                             }
                         }
                     }
-                    if (!cells.length) return;
+                    if (!cells.length) {
+                        chunkInstanceGroups.set(chunkKey, { meshes: chunkMeshes, keys: chunkKeys });
+                        return;
+                    }
                     const batches = {};
                     cells.forEach(([type, x, y, z]) => {
                         const def = BLOCK_TYPES[type];
@@ -2273,10 +2304,7 @@
                     const dummy = new THREE.Object3D();
                     Object.entries(batches).forEach(([type, positions]) => {
                         const def = BLOCK_TYPES[type];
-                        const geo = type === 'torch' ? new THREE.BoxGeometry(0.75, 0.75, 0.75)
-                            : (type === 'camera_block' ? new THREE.BoxGeometry(0.42, 0.36, 0.55)
-                                : (type === 'door' ? new THREE.BoxGeometry(1, 2, 0.18)
-                                    : (type === 'bed' ? new THREE.BoxGeometry(1, 0.55, 2) : (def.isThinLayer ? snowLayerGeo : unitBoxGeo))));
+                        const geo = chunkGeometries[type] || (def.isThinLayer ? snowLayerGeo : unitBoxGeo);
                         const mesh = new THREE.InstancedMesh(geo, def.materials, positions.length);
                         mesh.castShadow = true;
                         mesh.receiveShadow = false;
@@ -2290,11 +2318,28 @@
                             dummy.rotation.set(0, 0, 0);
                             dummy.updateMatrix();
                             mesh.setMatrixAt(index, dummy.matrix);
-                            blockInstanceMap.set(key, { mesh, idx: index });
+                            blockInstanceMap.set(key, { mesh, idx: index, chunkKey });
+                            chunkKeys.add(key);
                         });
                         mesh.instanceMatrix.needsUpdate = true;
                         scene.add(mesh);
-                        chunkInstanceGroups.push(mesh);
+                        chunkMeshes.push(mesh);
+                    });
+                    chunkInstanceGroups.set(chunkKey, { meshes: chunkMeshes, keys: chunkKeys });
+                }
+
+                function unloadChunksOutside(px, pz) {
+                    const pcx = Math.floor(px / CHUNK_SIZE);
+                    const pcz = Math.floor(pz / CHUNK_SIZE);
+                    chunkInstanceGroups.forEach((chunk, key) => {
+                        const [cx, cz] = key.split(',').map(Number);
+                        if (Math.abs(cx - pcx) <= RENDER_CHUNKS_RADIUS && Math.abs(cz - pcz) <= RENDER_CHUNKS_RADIUS) return;
+                        chunk.meshes.forEach((mesh) => scene.remove(mesh));
+                        chunk.keys.forEach((blockKey) => {
+                            const rec = blockInstanceMap.get(blockKey);
+                            if (rec && rec.chunkKey === key) blockInstanceMap.delete(blockKey);
+                        });
+                        chunkInstanceGroups.delete(key);
                     });
                 }
 
@@ -2304,8 +2349,9 @@
                         scene.remove(instancedGroups[t]);
                         delete instancedGroups[t];
                     });
-                    chunkInstanceGroups.forEach((mesh) => scene.remove(mesh));
-                    chunkInstanceGroups.length = 0;
+                    chunkInstanceGroups.forEach((chunk) => chunk.meshes.forEach((mesh) => scene.remove(mesh)));
+                    chunkInstanceGroups.clear();
+                    blockInstanceMap.forEach((rec) => { if (rec.chunkKey) rec.chunkKey = null; });
                     blockInstanceMap.clear();
 
                     const buckets = {};
@@ -2318,7 +2364,7 @@
                         const bx = parseInt(parts[0], 10);
                         const by = parseInt(parts[1], 10);
                         const bz = parseInt(parts[2], 10);
-                        if (Math.abs(bx - pcx * CHUNK_SIZE) > maxBlockDist || Math.abs(bz - pcz * CHUNK_SIZE) > maxBlockDist) return;
+                        if (Math.abs(bx - pcx * CHUNK_SIZE) > maxBlockDist || Math.abs(bz - pcz * CHUNK_SIZE) > maxBlockDist || isBuriedTerrainBlock(bx, by, bz, type)) return;
                         if (!buckets[type]) buckets[type] = [];
                         buckets[type].push([bx, by, bz]);
                     });
@@ -2328,10 +2374,10 @@
                     const dummyScale = new THREE.Vector3(1, 1, 1);
                     const mat4 = new THREE.Matrix4();
 
-                    const torchGeo = new THREE.BoxGeometry(0.75, 0.75, 0.75);
-                    const camGeo = new THREE.BoxGeometry(0.42, 0.36, 0.55);
-                    const doorGeo = new THREE.BoxGeometry(1.0, 2.0, 0.18);
-                    const bedGeo = new THREE.BoxGeometry(1.0, 0.55, 2.0);
+                    const torchGeo = chunkGeometries.torch;
+                    const camGeo = chunkGeometries.camera_block;
+                    const doorGeo = chunkGeometries.door;
+                    const bedGeo = chunkGeometries.bed;
                     if (window._mergedMonitors) {
                         window._mergedMonitors.forEach((m) => scene.remove(m));
                     }
@@ -30761,6 +30807,13 @@
                     console.warn(`[BREAK] Ломаем блок (${x}, ${y}, ${z}) тип: ${prevType}, worldMap.size: ${worldMap.size}`);
                     originalRemoveBlockData(x,y,z);
                     offlineBlockChanges.set(keyOf(x,y,z),null);
+                    // При копании открываем только соседние блоки, которые ранее были скрыты внутри грунта.
+                    [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(([dx,dy,dz]) => {
+                        const nx=x+dx, ny=y+dy, nz=z+dz, nk=keyOf(nx,ny,nz), nt=worldMap.get(nk);
+                        if ((nt==='stone'||nt==='dirt'||nt==='grass') && !isBuriedTerrainBlock(nx,ny,nz,nt) && !blockInstanceMap.has(nk) && !dynamicBlockMeshes.has(nk)) {
+                            originalSetBlockData(nx,ny,nz,nt);
+                        }
+                    });
                     // Ленивая генерация подземных блоков только вокруг выкопанного блока
                     [[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]].forEach(([dx, dy, dz]) => {
                         const nx = x + dx, ny = y + dy, nz = z + dz;
@@ -30807,8 +30860,8 @@
                     lastPlayerChunkKey = '';
                     worldReady = false;
                     Object.keys(instancedGroups).forEach((type) => { scene.remove(instancedGroups[type]); delete instancedGroups[type]; });
-                    chunkInstanceGroups.forEach((mesh) => scene.remove(mesh));
-                    chunkInstanceGroups.length = 0;
+                    chunkInstanceGroups.forEach((chunk) => chunk.meshes.forEach((mesh) => scene.remove(mesh)));
+                    chunkInstanceGroups.clear();
                     blockInstanceMap.clear();
                     dynamicBlockMeshes.forEach((mesh) => scene.remove(mesh));
                     dynamicBlockMeshes.clear();
