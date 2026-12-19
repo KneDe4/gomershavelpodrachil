@@ -31,12 +31,12 @@
             inset: 0;
             z-index: 1;
         }
-        #debug-console { position:fixed; z-index:130; left:12px; right:12px; bottom:12px; max-height:min(46vh,360px); display:none; flex-direction:column; overflow:hidden; color:#dbeafe; background:rgba(2,6,23,.96); border:1px solid rgba(148,163,184,.45); border-radius:12px; box-shadow:0 12px 40px #0009; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
+        #debug-console { position:fixed; z-index:130; inset:0; display:none; flex-direction:column; overflow:hidden; color:#d1d5db; background:#08090b; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace; }
         #debug-console.open { display:flex; }
-        #debug-console-list { overflow:auto; padding:8px 10px; white-space:pre-wrap; overflow-wrap:anywhere; }
-        .debug-row { padding:3px 0; border-bottom:1px solid #ffffff12; }
+        #debug-console-list { flex:1; min-height:0; overflow:auto; padding:8px 12px max(12px,env(safe-area-inset-bottom)); white-space:pre-wrap; overflow-wrap:anywhere; }
+        .debug-row { padding:2px 0; }
         .debug-error { color:#fca5a5; } .debug-warn { color:#fde68a; }
-        @media (max-width:600px) { #debug-console { left:8px; right:8px; bottom:8px; max-height:40vh; } #debug-console-toggle { min-width:48px; min-height:48px; } }
+        #debug-console header { min-height:42px; padding:0 12px; border-bottom:1px solid #27272a; background:#111214; font:12px Inter,sans-serif; }
         .mc-btn {
             background: linear-gradient(180deg, rgba(30, 41, 59, 0.78) 0%, rgba(15, 23, 42, 0.88) 100%);
             border: 1.5px solid rgba(255, 255, 255, 0.24);
@@ -247,9 +247,9 @@
 
     <!-- Главный 3D Canvas -->
     <canvas id="game-canvas"></canvas>
-    <button id="debug-console-toggle" type="button" aria-expanded="false" style="position:fixed;right:12px;top:12px;z-index:125;padding:10px 12px;border-radius:10px;background:#0f172add;color:#fff;border:1px solid #ffffff44;font-weight:700;touch-action:manipulation">☷ Логи</button>
+    <button id="debug-console-toggle" type="button" aria-expanded="false" aria-label="Открыть логи" style="position:fixed;right:10px;top:10px;z-index:125;width:30px;height:30px;padding:0;border:0;border-radius:5px;background:#111827cc;color:#d1d5db;font-size:15px;line-height:30px;touch-action:manipulation">☷</button>
     <section id="debug-console" aria-label="Игровая консоль">
-        <header style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid #ffffff22;font:600 13px Inter,sans-serif"><span>Подробные логи игры</span><button id="debug-console-clear" type="button" style="padding:5px 9px;border-radius:7px;background:#334155;color:#fff">Очистить</button></header>
+        <header style="display:flex;align-items:center;justify-content:space-between"><span>Логи</span><div style="display:flex;gap:14px"><button id="debug-console-clear" type="button" style="color:#9ca3af">Очистить</button><button id="debug-console-close" type="button" aria-label="Закрыть консоль" style="color:#e5e7eb;font-size:18px">×</button></div></header>
         <div id="debug-console-list" role="log" aria-live="polite"></div>
     </section>
     <script>
@@ -275,7 +275,13 @@
             toggle.addEventListener('click', () => {
                 const open = panel.classList.toggle('open');
                 toggle.setAttribute('aria-expanded', String(open));
+                toggle.setAttribute('aria-label', open ? 'Закрыть логи' : 'Открыть логи');
                 if (open) window.gameLog('info', 'Консоль открыта', { userAgent: navigator.userAgent, screen: `${innerWidth}x${innerHeight}`, pixelRatio: devicePixelRatio });
+            });
+            document.getElementById('debug-console-close').addEventListener('click', () => {
+                panel.classList.remove('open');
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.setAttribute('aria-label', 'Открыть логи');
             });
             document.getElementById('debug-console-clear').addEventListener('click', () => { list.replaceChildren(); window.gameLog('info', 'Логи очищены'); });
             window.addEventListener('error', (event) => window.gameLog('error', event.message || 'Ошибка скрипта', { file: event.filename, line: event.lineno, column: event.colno, stack: event.error?.stack }));
