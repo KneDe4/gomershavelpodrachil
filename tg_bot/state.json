@@ -1,0 +1,22 @@
+{
+  "projects": {
+    "pilaksasa-game": "D:\\pilaksasa-game",
+    "akakak": "D:\\akakak",
+    "apasnenika": "D:\\apasnenika",
+    "Deepseek-agent": "D:\\Deepseek-agent",
+    "NT": "D:\\NT",
+    "pilaksasa": "D:\\pilaksasa",
+    "ShkyrkaProto": "D:\\ShkyrkaProto",
+    "Telega-1": "D:\\Telega-1"
+  },
+  "chats": [],
+  "users": {
+    "2026729160": {
+      "active_chat_id": null,
+      "active_project": "pilaksasa-game",
+      "model": "gemini-helium-medium",
+      "mode": "accept-edits",
+      "awaiting_new_chat_project": null
+    }
+  }
+}

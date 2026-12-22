@@ -5,6 +5,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 const PORT = Number(process.env.PORT || 6767);
 const INDEX_PATH = path.join(__dirname, 'index.html');
+const INDEX_NO_INTRO_PATH = path.join(__dirname, 'index-no-intro.html');
 const SOUNDS_DIR = path.join(__dirname, 'sounds');
 const AUDIO_MIME = {
   '.mp3': 'audio/mpeg',
@@ -28,6 +29,26 @@ const state = {
 let nextPlayerNum = 1;
 
 const server = http.createServer((req, res) => {
+  if (req.url && req.url.startsWith('/engine/')) {
+    const rel = decodeURIComponent(req.url.slice('/engine/'.length).split('?')[0]).replace(/^\/+/, '');
+    const engineDir = path.join(__dirname, 'engine');
+    const filePath = path.resolve(engineDir, rel);
+    if (!filePath.startsWith(engineDir + path.sep) || !filePath.endsWith('.js')) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden');
+      return;
+    }
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Module not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(data);
+    });
+    return;
+  }
   if (req.url && req.url.startsWith('/models/')) {
     const rel = decodeURIComponent(req.url.slice('/models/'.length).split('?')[0]).replace(/^\/+/, '');
     const modelsDir = path.join(__dirname, 'models');
@@ -43,7 +64,7 @@ const server = http.createServer((req, res) => {
         res.end('Model not found');
         return;
       }
-      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-cache' });
+      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Content-Length': data.length, 'Cache-Control': 'public, max-age=31536000, immutable' });
       res.end(data);
     });
     return;
@@ -89,6 +110,18 @@ const server = http.createServer((req, res) => {
       if (err) {
         res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('Error loading index.html');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(data);
+    });
+    return;
+  }
+  if (req.url === '/no-intro' || req.url === '/index-no-intro.html') {
+    fs.readFile(INDEX_NO_INTRO_PATH, (err, data) => {
+      if (err) {
+        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Error loading index-no-intro.html');
         return;
       }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
@@ -204,7 +237,8 @@ wss.on('connection', (ws) => {
     blockMeta: Array.from(state.blockMeta.entries()),
     girlSkins: Array.from(state.girlSkins.entries()),
     chatHistory: state.chatHistory,
-    settings: state.settings
+    settings: state.settings,
+    boneSettings: state.boneSettings || null
   });
 
   state.players.set(clientId, { id: clientId, x: 0, y: 2, z: 0, yaw: 0, step: 0, skin: null });
@@ -358,11 +392,60 @@ wss.on('connection', (ws) => {
       }
       case 'chat': {
         if (m.text) {
-          const entry = { type: 'chat', from: clientId, nick: m.nick || clientId, text: String(m.text).slice(0, 140) };
+          const txt = String(m.text).slice(0, 140);
+          if (txt.trim() === '/restart') {
+            state.blocks.clear();
+            state.blockMeta.clear();
+            state.entities.clear();
+            state.settings = null;
+            state.boneSettings = null;
+            broadcast({ type: 'serverRestart', by: m.nick || clientId });
+            setTimeout(() => process.exit(0), 300);
+            break;
+          }
+          const entry = { type: 'chat', from: clientId, nick: m.nick || clientId, text: txt };
           state.chatHistory.push(entry);
           if (state.chatHistory.length > 50) state.chatHistory.shift();
           broadcast(entry);
         }
+        break;
+      }
+      case 'boneSettings': {
+        if (m.data && typeof m.data === 'object') {
+          state.boneSettings = m.data;
+          broadcast({ type: 'boneSettings', from: clientId, data: state.boneSettings }, ws);
+        }
+        break;
+      }
+      case 'snowShot': {
+        broadcast({ type: 'snowShot', from: clientId, origin: m.origin, dir: m.dir }, ws);
+        break;
+      }
+      case 'snowPatch': {
+        broadcast({ type: 'snowPatch', from: clientId, x: m.x, y: m.y, z: m.z }, ws);
+        break;
+      }
+      case 'snowHit': {
+        broadcast({ type: 'snowHit', from: clientId, targetId: m.targetId, sec: m.sec || 2.5 }, ws);
+        break;
+      }
+      case 'clearSnow': {
+        broadcast({ type: 'clearSnow', from: clientId });
+        break;
+      }
+      case 'clearEntities': {
+        state.entities.clear();
+        broadcast({ type: 'clearEntities', from: clientId });
+        break;
+      }
+      case 'restartServer': {
+        state.blocks.clear();
+        state.blockMeta.clear();
+        state.entities.clear();
+        state.settings = null;
+        state.boneSettings = null;
+        broadcast({ type: 'serverRestart', by: clientId });
+        setTimeout(() => process.exit(0), 300);
         break;
       }
       case 'kickAll': {

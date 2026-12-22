@@ -1,0 +1,12 @@
+export { initDebugConsole } from './debug-console.js';
+export { createSoftware3DShim } from './software-renderer.js';
+export { initializeGameEngine } from './game-engine.js';
+export {
+    FEMALE_BODY_PARTS_CFG,
+    PRESETS,
+    FEMALE_BODY_JSON,
+    CUSTOM_BODY_JSON,
+    CUSTOM_CHARACTER_JSON
+} from './character-data.js';
+export { createVoxelRaycaster } from './voxel-raycast.js';
+export { createBlockIndex } from './block-index.js';
