@@ -1,0 +1,13 @@
+{
+  "name": "pilaksasa-playcanvas-port",
+  "version": "1.0.0",
+  "description": "PlayCanvas port of pilaksasa-game with 1:1 parity and compatible WebSocket server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "playcanvas": "^2.10.0",
+    "ws": "^8.23.3"
+  }
+}

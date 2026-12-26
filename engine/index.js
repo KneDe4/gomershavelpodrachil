@@ -1,6 +1,7 @@
 export { initDebugConsole } from './debug-console.js';
 export { createSoftware3DShim } from './software-renderer.js';
-export { initializeGameEngine } from './game-engine.js';
+export { GameEngine, initializeGameEngine } from './game-engine.js';
+export { GirlsConfig } from './config/girls-config.js';
 export {
     FEMALE_BODY_PARTS_CFG,
     PRESETS,

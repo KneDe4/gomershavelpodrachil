@@ -602,7 +602,7 @@
 
     <!-- Модальное окно НАСТРОЕК -->
     <!-- Модалка выбора и создания миров (Одиночная игра) -->
-    <div id="worlds-modal" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="worlds-modal" style="display:none;position:fixed;inset:0;z-index:110;" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="w-full max-w-md bg-slate-900/95 border border-pink-400/50 rounded-2xl p-5 text-white shadow-2xl">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="text-base font-extrabold text-pink-300">🌍 Мои миры (Сохранения)</h3>
@@ -616,7 +616,7 @@
         </div>
     </div>
 
-    <div id="settings-modal" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="settings-modal" style="display:none;position:fixed;inset:0;z-index:110;" class="hidden fixed inset-0 z-[110] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-slate-900/95 border-2 border-white/25 rounded-2xl w-full max-w-md p-5 text-white shadow-2xl max-h-[90vh] flex flex-col">
             <div class="flex items-center justify-between mb-3 gap-2">
                 <h3 class="text-base font-extrabold flex items-center gap-2">⚙️ Настройки игры и персонажей</h3>
@@ -955,6 +955,16 @@
                         🧹 Убрать снег
                     </button>
                 </div>
+
+                <div class="bg-black/35 p-3.5 rounded-xl border border-white/10">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-sm font-bold text-cyan-300">⌨️ Управление (ПК)</span>
+                        <button id="btn-reset-keybinds" type="button" class="mc-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border-amber-400/60 text-amber-200">
+                            ↺ Сбросить
+                        </button>
+                    </div>
+                    <div id="keybinds-grid" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+                </div>
             </div>
 
             <button id="btn-done-settings" class="mc-btn w-full py-2.5 rounded-xl font-extrabold text-sm mt-3 border-emerald-400">
@@ -962,6 +972,165 @@
             </button>
         </div>
     </div>
+    <script>
+        (function () {
+            const KEYBINDS_STORAGE_KEY = 'pilaksasa_keybinds_v1';
+            const DEFAULT_KEYBINDS = {
+                forward: 'KeyW',
+                backward: 'KeyS',
+                left: 'KeyA',
+                right: 'KeyD',
+                jump: 'Space',
+                interact: 'KeyT',
+                inventory: 'KeyE',
+                carry: 'KeyF',
+                camera: 'KeyV',
+                emote: 'KeyQ',
+                settings: 'KeyO',
+                pointerLock: 'KeyL',
+                editor: 'KeyB',
+                girls: 'KeyK',
+                bossPunch: 'KeyG',
+                bossHeavy: 'KeyH',
+                bossBlock: 'KeyB',
+                freecam: 'F4',
+                flipHeld: 'KeyR',
+                strokeArm: 'KeyU',
+                shakeFb: 'KeyG',
+                shakeUd: 'KeyH',
+                shakeUd2: 'KeyJ',
+                shakeRak: 'BracketRight',
+                pat: 'KeyN',
+                mgLeft: 'KeyZ',
+                mgMid: 'KeyX',
+                mgRight: 'KeyC',
+                blackout: 'KeyP'
+            };
+            const KEYBIND_LABELS = [
+                ['forward', 'Вперёд'],
+                ['backward', 'Назад'],
+                ['left', 'Влево'],
+                ['right', 'Вправо'],
+                ['jump', 'Прыжок'],
+                ['interact', 'Дверь / Действие'],
+                ['inventory', 'Инвентарь'],
+                ['carry', 'Взять / Босс'],
+                ['camera', 'Камера'],
+                ['emote', 'Эмоции'],
+                ['settings', 'Настройки'],
+                ['pointerLock', 'Захват мыши'],
+                ['editor', 'Редактор'],
+                ['girls', 'Персонажи'],
+                ['bossPunch', '⚔️ Босс: Удар'],
+                ['bossHeavy', '⚔️ Босс: Мощный'],
+                ['bossBlock', '⚔️ Босс: Блок'],
+                ['freecam', '🎥 Фрикам'],
+                ['flipHeld', 'Поворот / Блок'],
+                ['strokeArm', 'Режим руки'],
+                ['shakeFb', 'Тряска Вперёд'],
+                ['shakeUd', 'Тряска Вверх'],
+                ['shakeUd2', 'Тряска 2'],
+                ['shakeRak', 'Поза ]'],
+                ['pat', 'Погладить'],
+                ['mgLeft', 'Мини-игра: Лево'],
+                ['mgMid', 'Мини-игра: Центр'],
+                ['mgRight', 'Мини-игра: Право'],
+                ['blackout', 'Затемнение']
+            ];
+
+            function loadKeybinds() {
+                try {
+                    const raw = localStorage.getItem(KEYBINDS_STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed === 'object') {
+                            return Object.assign({}, DEFAULT_KEYBINDS, parsed);
+                        }
+                    }
+                } catch (_) {}
+                return Object.assign({}, DEFAULT_KEYBINDS);
+            }
+            function saveKeybinds(kb) {
+                try { localStorage.setItem(KEYBINDS_STORAGE_KEY, JSON.stringify(kb)); } catch (_) {}
+            }
+            function formatKeyCode(code) {
+                if (!code) return '—';
+                if (code.startsWith('Key')) return code.slice(3);
+                if (code.startsWith('Digit')) return code.slice(5);
+                if (code === 'Space') return 'Space';
+                if (code === 'ShiftLeft') return 'LShift';
+                if (code === 'ShiftRight') return 'RShift';
+                if (code === 'ControlLeft') return 'LCtrl';
+                if (code === 'ControlRight') return 'RCtrl';
+                if (code === 'ArrowUp') return '↑';
+                if (code === 'ArrowDown') return '↓';
+                if (code === 'ArrowLeft') return '←';
+                if (code === 'ArrowRight') return '→';
+                return code;
+            }
+
+            window._formatKeyCode = formatKeyCode;
+            window._pcKeybinds = loadKeybinds();
+            window._isRebindingKey = false;
+            let listeningAction = null;
+
+            function renderKeybindsGrid() {
+                const grid = document.getElementById('keybinds-grid');
+                if (!grid) return;
+                grid.innerHTML = '';
+                KEYBIND_LABELS.forEach(([action, label]) => {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-1.5 bg-slate-900/75 border border-white/10 rounded-lg px-2 py-1.5';
+                    const lbl = document.createElement('span');
+                    lbl.className = 'text-[11px] text-slate-200 truncate';
+                    lbl.textContent = label;
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const isListening = listeningAction === action;
+                    btn.className = isListening
+                        ? 'mc-btn px-2 py-1 rounded-md text-[11px] font-extrabold border-amber-400 bg-amber-600/40 text-amber-200 shrink-0'
+                        : 'mc-btn px-2 py-1 rounded-md text-[11px] font-bold border-white/25 text-cyan-200 shrink-0 min-w-[44px]';
+                    btn.textContent = isListening ? 'Нажмите...' : formatKeyCode(window._pcKeybinds[action]);
+                    btn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        listeningAction = (listeningAction === action) ? null : action;
+                        window._isRebindingKey = !!listeningAction;
+                        renderKeybindsGrid();
+                    };
+                    row.appendChild(lbl);
+                    row.appendChild(btn);
+                    grid.appendChild(row);
+                });
+            }
+
+            window.addEventListener('keydown', (e) => {
+                if (!listeningAction) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (e.code !== 'Escape') {
+                    window._pcKeybinds[listeningAction] = e.code;
+                    saveKeybinds(window._pcKeybinds);
+                }
+                listeningAction = null;
+                window._isRebindingKey = false;
+                renderKeybindsGrid();
+            }, true);
+
+            const resetBtn = document.getElementById('btn-reset-keybinds');
+            if (resetBtn) {
+                resetBtn.onclick = (ev) => {
+                    ev.stopPropagation();
+                    listeningAction = null;
+                    window._isRebindingKey = false;
+                    window._pcKeybinds = Object.assign({}, DEFAULT_KEYBINDS);
+                    saveKeybinds(window._pcKeybinds);
+                    renderKeybindsGrid();
+                };
+            }
+            window.renderKeybindsGrid = renderKeybindsGrid;
+            renderKeybindsGrid();
+        })();
+    </script>
 
     <script>
         (function () {
@@ -32553,7 +32722,7 @@
             function startOfflineWorld(worldObj) {
                 activeOfflineWorldId = worldObj.id;
                 const wm = document.getElementById('worlds-modal');
-                if (wm) wm.classList.add('hidden');
+                if (wm) { wm.classList.add('hidden'); wm.style.display = 'none'; }
                 closeMainMenu();
                 const ls = document.getElementById('loading-screen');
                 const lsStatus = document.getElementById('loading-status');
@@ -32638,8 +32807,8 @@
             const btnCloseWorlds = document.getElementById('btn-close-worlds');
             const btnCreateWorld = document.getElementById('btn-create-world');
             const newWorldNameInput = document.getElementById('new-world-name');
-            if (btnCloseWorlds && worldsModalEl) btnCloseWorlds.onclick = () => worldsModalEl.classList.add('hidden');
-            if (worldsModalEl) worldsModalEl.addEventListener('click', (e) => { if (e.target === worldsModalEl) worldsModalEl.classList.add('hidden'); });
+            if (btnCloseWorlds && worldsModalEl) btnCloseWorlds.onclick = () => { worldsModalEl.classList.add('hidden'); worldsModalEl.style.display = 'none'; };
+            if (worldsModalEl) worldsModalEl.addEventListener('click', (e) => { if (e.target === worldsModalEl) { worldsModalEl.classList.add('hidden'); worldsModalEl.style.display = 'none'; } });
             if (btnCreateWorld) {
                 btnCreateWorld.onclick = () => {
                     const name = (newWorldNameInput ? newWorldNameInput.value : '').trim() || 'Мой мир';
@@ -32653,7 +32822,10 @@
 
             if (btnOffline) btnOffline.onclick = () => {
                 renderWorldsList();
-                if (worldsModalEl) worldsModalEl.classList.remove('hidden');
+                if (worldsModalEl) {
+                    worldsModalEl.classList.remove('hidden');
+                    worldsModalEl.style.display = 'flex';
+                }
             };
             if (btnServer) btnServer.onclick = () => {
                 closeMainMenu();
@@ -32692,12 +32864,18 @@
             };
             if (btnMenuSettings) btnMenuSettings.onclick = () => {
                 const sm = document.getElementById('settings-modal');
-                if (sm) sm.classList.remove('hidden');
+                if (sm) {
+                    sm.classList.remove('hidden');
+                    sm.style.display = 'flex';
+                }
                 else if (typeof window.openSettingsModal === 'function') window.openSettingsModal();
             };
             const closeSettingsFromMenu = () => {
                 const sm = document.getElementById('settings-modal');
-                if (sm) sm.classList.add('hidden');
+                if (sm) {
+                    sm.classList.add('hidden');
+                    sm.style.display = 'none';
+                }
             };
             const btnCloseSet = document.getElementById('btn-close-settings');
             const btnDoneSet = document.getElementById('btn-done-settings');
