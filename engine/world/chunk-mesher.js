@@ -13,7 +13,8 @@ const OPAQUE_SOLID_TYPES = new Set([
     'gold', 'diamond', 'obsidian', 'lamp', 'bookshelf', 'tnt',
     'pink', 'neon_pink', 'neon_cyan', 'white_concrete', 'black_concrete',
     'oak_planks', 'oak_log', 'bricks', 'cobblestone', 'diamond_block',
-    'gold_block', 'glowstone', 'bedrock', 'sand', 'gravel'
+    'gold_block', 'glowstone', 'bedrock', 'sand', 'gravel',
+    'grow_soil', 'wet_grow_soil', 'grow_lamp', 'gold_ore'
 ]);
 
 // Порядок граней совпадает с THREE.BoxGeometry:
@@ -47,7 +48,8 @@ export function buildMergedChunkMeshes({ THREE, worldMap, keyOf, blockTypes, cel
         const def = blockTypes[type];
         if (!def || !def.materials || type === 'monitor') continue;
 
-        if (!OPAQUE_SOLID_TYPES.has(type) || def.isThinLayer) {
+        const isSlabOrSnow = !!(def.isSlab || def.isThinLayer);
+        if (!OPAQUE_SOLID_TYPES.has(type) && !isSlabOrSnow) {
             specialCells.push(cell);
             continue;
         }
@@ -57,6 +59,7 @@ export function buildMergedChunkMeshes({ THREE, worldMap, keyOf, blockTypes, cel
         const ang = rotSteps * (Math.PI * 0.5);
         const cosA = rotSteps ? Math.round(Math.cos(ang)) : 1;
         const sinA = rotSteps ? Math.round(Math.sin(ang)) : 0;
+        const yMax = def.isThinLayer ? -0.36 : (def.isSlab ? 0.0 : 0.5);
         let emittedAny = false;
 
         for (let fi = 0; fi < 6; fi++) {
@@ -65,7 +68,17 @@ export function buildMergedChunkMeshes({ THREE, worldMap, keyOf, blockTypes, cel
             const ny = f.dir[1];
             const nz = -f.dir[0] * sinA + f.dir[2] * cosA;
             const neighborType = worldMap.get(keyOf(x + nx, y + ny, z + nz));
-            if (neighborType && OPAQUE_SOLID_TYPES.has(neighborType)) continue;
+            if (isSlabOrSnow) {
+                if (ny === 1) {
+                    if (neighborType && OPAQUE_SOLID_TYPES.has(neighborType)) continue;
+                } else if (ny === -1) {
+                    if (neighborType && OPAQUE_SOLID_TYPES.has(neighborType)) continue;
+                } else {
+                    if (neighborType && (OPAQUE_SOLID_TYPES.has(neighborType) || neighborType === type)) continue;
+                }
+            } else if (neighborType && OPAQUE_SOLID_TYPES.has(neighborType)) {
+                continue;
+            }
 
             const mat = mats[fi] || mats[0];
             let g = matGroups.get(mat);
@@ -77,11 +90,17 @@ export function buildMergedChunkMeshes({ THREE, worldMap, keyOf, blockTypes, cel
             for (let vi = 0; vi < 4; vi++) {
                 const v = f.verts[vi];
                 const vx = v[0] * cosA + v[2] * sinA;
+                const vy = v[1] > 0 ? yMax : v[1];
                 const vz = -v[0] * sinA + v[2] * cosA;
-                g.positions.push(x + vx, y + v[1], z + vz);
+                g.positions.push(x + vx, y + vy, z + vz);
                 g.normals.push(nx, ny, nz);
             }
-            g.uvs.push(FACE_UVS[0], FACE_UVS[1], FACE_UVS[2], FACE_UVS[3], FACE_UVS[4], FACE_UVS[5], FACE_UVS[6], FACE_UVS[7]);
+            if (isSlabOrSnow && ny === 0) {
+                const vTop = yMax + 0.5;
+                g.uvs.push(0, 0, 1, 0, 1, vTop, 0, vTop);
+            } else {
+                g.uvs.push(FACE_UVS[0], FACE_UVS[1], FACE_UVS[2], FACE_UVS[3], FACE_UVS[4], FACE_UVS[5], FACE_UVS[6], FACE_UVS[7]);
+            }
             g.indices.push(baseIdx, baseIdx + 1, baseIdx + 2, baseIdx, baseIdx + 2, baseIdx + 3);
             emittedAny = true;
         }

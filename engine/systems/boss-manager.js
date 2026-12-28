@@ -836,7 +836,11 @@ export class BossManager {
                     bossState.lasers.forEach((l) => ctx.scene.remove(l.mesh));
                     bossState.lasers = [];
                     stopLaserSfx();
-                    bossState.pos.set(24, ctx.getSurfaceY ? ctx.getSurfaceY(24, -22) : 3.5, -22);
+                    const rx = typeof bossState.homeX === 'number' ? bossState.homeX : 24;
+                    const rz = typeof bossState.homeZ === 'number' ? bossState.homeZ : -22;
+                    const ry = typeof bossState.homeY === 'number' ? bossState.homeY : (ctx.getSurfaceY ? ctx.getSurfaceY(rx, rz) : 3.5);
+                    bossState.pos.set(rx, ry, rz);
+                    bossState.vel.set(0, 0, 0);
                     if (bossState.rig && bossState.rig.root) {
                         bossState.rig.root.position.copy(bossState.pos);
                         bossState.rig.root.scale.setScalar(1.0);

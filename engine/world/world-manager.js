@@ -238,6 +238,7 @@ export class WorldManager {
                 ctx.explodeTnt = function explodeTnt(ex, ey, ez) {
                     ctx.playTntSound('boom');
                     if (typeof ctx.spawnConfettiBurst === 'function') ctx.spawnConfettiBurst(24, new ctx.THREE.Vector3(ex, ey + 0.5, ez), false);
+                    let goldOreMined = 0;
                     for (let dx = -2; dx <= 2; dx++) {
                         for (let dy = -2; dy <= 2; dy++) {
                             for (let dz = -2; dz <= 2; dz++) {
@@ -252,11 +253,16 @@ export class WorldManager {
                                             setTimeout(() => ctx.igniteTnt(ex + dx, ey + dy, ez + dz, 80), 40);
                                         }
                                     } else if (bt) {
+                                        if (bt === 'gold_ore') goldOreMined++;
                                         ctx.removeBlockData(ex + dx, ey + dy, ez + dz);
                                     }
                                 }
                             }
                         }
+                    }
+                    if (goldOreMined > 0 && typeof ctx.addItemToInventory === 'function') {
+                        ctx.addItemToInventory('gold_ore', goldOreMined);
+                        ctx.showToast?.(`🪙 Добыто взрывом: ${goldOreMined}× Золотая руда!`);
                     }
                 }
                 ctx.interactTargetBlock = function interactTargetBlock() {
@@ -271,7 +277,9 @@ export class WorldManager {
                         t = 'door';
                     }
                     if (t === 'brewing_stand') {
-                        ctx.openBrewingStand();
+                        ctx.openBrewingStand(hit.bx, hit.by, hit.bz);
+                    } else if (t === 'grinder') {
+                        ctx.openGrinderModal?.(hit.bx, hit.by, hit.bz);
                     } else if (t === 'camera_block' || t === 'monitor') {
                         const nextCh = ((ctx.blockChannels.get(k) || 1) % 4) + 1;
                         ctx.blockChannels.set(k, nextCh);
@@ -410,14 +418,53 @@ export class WorldManager {
                 ctx.lastChunkLoadAt = -Infinity;
                 ctx.instancedGroups = {};
                 ctx.unitBoxGeo = new ctx.THREE.BoxGeometry(1, 1, 1);
+                const translateGeo = (g, dx, dy, dz) => {
+                    if (typeof g.translate === 'function') { g.translate(dx, dy, dz); return g; }
+                    const pos = g.attributes && g.attributes.position;
+                    if (pos) {
+                        for (let i = 0; i < pos.count; i++) {
+                            pos.setXYZ(i, pos.getX(i) + dx, pos.getY(i) + dy, pos.getZ(i) + dz);
+                        }
+                        pos.needsUpdate = true;
+                    }
+                    return g;
+                };
+                const applyWorldBoxUVs = (g, yOff = 0) => {
+                    const pos = g.attributes && g.attributes.position;
+                    const norm = g.attributes && g.attributes.normal;
+                    const uv = g.attributes && g.attributes.uv;
+                    if (!pos || !norm || !uv) return g;
+                    for (let i = 0; i < pos.count; i++) {
+                        const x = pos.getX(i), y = pos.getY(i) + yOff, z = pos.getZ(i);
+                        const nx = norm.getX(i), ny = norm.getY(i), nz = norm.getZ(i);
+                        let u = 0, v = 0;
+                        if (Math.abs(nx) > 0.5) {
+                            u = nx > 0 ? 0.5 - z : z + 0.5;
+                            v = y + 0.5;
+                        } else if (Math.abs(ny) > 0.5) {
+                            u = x + 0.5;
+                            v = ny > 0 ? 0.5 - z : z + 0.5;
+                        } else {
+                            u = nz > 0 ? x + 0.5 : 0.5 - x;
+                            v = y + 0.5;
+                        }
+                        uv.setXY(i, u, v);
+                    }
+                    uv.needsUpdate = true;
+                    return g;
+                };
                 ctx.snowLayerGeo = new ctx.THREE.BoxGeometry(1, 0.14, 1);
+                applyWorldBoxUVs(ctx.snowLayerGeo, -0.43);
                 ctx.slabGeo = new ctx.THREE.BoxGeometry(1, 0.5, 1);
-                ctx.slabGeo.translate(0, -0.25, 0);
+                translateGeo(ctx.slabGeo, 0, -0.25, 0);
+                applyWorldBoxUVs(ctx.slabGeo);
                 ctx.buildStairsGeometry = () => {
                     const b1 = new ctx.THREE.BoxGeometry(1, 0.5, 1);
-                    b1.translate(0, -0.25, 0);
+                    translateGeo(b1, 0, -0.25, 0);
+                    applyWorldBoxUVs(b1);
                     const b2 = new ctx.THREE.BoxGeometry(1, 0.5, 0.5);
-                    b2.translate(0, 0.25, -0.25);
+                    translateGeo(b2, 0, 0.25, -0.25);
+                    applyWorldBoxUVs(b2);
                     const parts = [b1, b2];
                     const pos = [], norm = [], uv = [];
                     const matGroups = [[], [], [], [], [], []];
@@ -497,7 +544,10 @@ export class WorldManager {
                     end_rod: new ctx.THREE.BoxGeometry(0.18, 1.0, 0.18),
                     toilet: ctx.buildToiletMergedGeometry(),
                     herb_plant: new ctx.THREE.Group(),
-                    brewing_stand: new ctx.THREE.Group()
+                    herb_sprout_1: new ctx.THREE.Group(),
+                    herb_sprout_2: new ctx.THREE.Group(),
+                    brewing_stand: new ctx.THREE.Group(),
+                    grinder: new ctx.THREE.Group()
                 };
                 ctx.herbGeoLeaf = new ctx.THREE.BoxGeometry(0.14, 0.62, 0.1);
                 ctx.herbGeoStem = new ctx.THREE.BoxGeometry(0.12, 0.48, 0.12);
@@ -516,6 +566,34 @@ export class WorldManager {
                     leaf.rotation.y = angle;
                     ctx.herbPlantPrototype.add(leaf);
                 });
+                {
+                    const s1 = ctx.chunkGeometries.herb_sprout_1;
+                    const stem1 = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.06, 0.18, 0.06), ctx.herbPlantMaterial);
+                    stem1.position.y = 0.09;
+                    const leaf1 = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.16, 0.06, 0.08), ctx.herbPlantMaterial);
+                    leaf1.position.y = 0.18;
+                    s1.add(stem1, leaf1);
+
+                    const s2 = ctx.chunkGeometries.herb_sprout_2;
+                    const stem2 = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.09, 0.32, 0.09), ctx.herbStemMaterial);
+                    stem2.position.y = 0.16;
+                    const l2a = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.12, 0.34, 0.08), ctx.herbPlantMaterial);
+                    l2a.position.set(-0.1, 0.22, 0); l2a.rotation.z = 0.45;
+                    const l2b = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.12, 0.34, 0.08), ctx.herbPlantMaterial);
+                    l2b.position.set(0.1, 0.22, 0); l2b.rotation.z = -0.45;
+                    s2.add(stem2, l2a, l2b);
+
+                    const gr = ctx.chunkGeometries.grinder;
+                    const gBase = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.76, 0.42, 0.76), ctx.standMaterial);
+                    gBase.position.y = -0.29;
+                    const gBowl = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.56, 0.28, 0.56), ctx.standMetalMaterial);
+                    gBowl.position.y = 0.05;
+                    const gCrank = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.12, 0.22, 0.12), ctx.standMetalMaterial);
+                    gCrank.position.y = 0.30;
+                    const gHandle = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.32, 0.08, 0.08), new ctx.THREE.MeshLambertMaterial({ color: 0xfbbf24 }));
+                    gHandle.position.set(0.12, 0.38, 0);
+                    gr.add(gBase, gBowl, gCrank, gHandle);
+                }
                 ctx.standPrototype = ctx.chunkGeometries.brewing_stand;
                 ctx.standStoneMat = new ctx.THREE.MeshLambertMaterial({ color: 0x6b7280 });
                 ctx.standBlazeMat = new ctx.THREE.MeshLambertMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.45 });
@@ -614,13 +692,15 @@ export class WorldManager {
 
                 ctx.addBlockVisual = function addBlockVisual(x, y, z, type) {
                     const def = ctx.BLOCK_TYPES[type];
-                    if (!def || (!def.materials && type !== 'herb_plant' && type !== 'brewing_stand') || type === 'monitor') return false;
-                    if (type === 'herb_plant' || type === 'brewing_stand') {
+                    const isCustomMesh = type === 'herb_plant' || type === 'herb_sprout_1' || type === 'herb_sprout_2' || type === 'brewing_stand' || type === 'grinder';
+                    if (!def || (!def.materials && !isCustomMesh) || type === 'monitor') return false;
+                    if (isCustomMesh) {
                         if (!ctx.dynamicBlockMeshes.has(ctx.keyOf(x, y, z))) {
                             const proto = ctx.chunkGeometries[type];
                             if (!proto || typeof proto.clone !== 'function') return false;
                             const mesh = proto.clone();
-                            mesh.position.set(x, type === 'brewing_stand' ? y : (y - 0.5), z);
+                            const centerOrigin = (type === 'brewing_stand' || type === 'grinder');
+                            mesh.position.set(x, centerOrigin ? y : (y - 0.5), z);
                             ctx.scene.add(mesh);
                             ctx.dynamicBlockMeshes.set(ctx.keyOf(x, y, z), mesh);
                         }
@@ -687,14 +767,24 @@ export class WorldManager {
                         console.warn('[BREAK]', { x, y, z, prev, dynHad: ctx.dynamicBlockMeshes.has(k), instRec: ctx.blockInstanceMap.get(k) ? { idx: ctx.blockInstanceMap.get(k).idx, merged: !!ctx.blockInstanceMap.get(k).merged, chunkKey: ctx.blockInstanceMap.get(k).chunkKey } : null });
                         if (!ctx.worldReady || prev === 'monitor') { ctx.worldDirty = true; return; }
                         ctx.removeBlockVisualOnly(x, y, z);
+                        const ownCx = Math.floor(x / ctx.CHUNK_SIZE);
+                        const ownCz = Math.floor(z / ctx.CHUNK_SIZE);
+                        const rebuiltNeighbors = new Set([`${ownCx},${ownCz}`]);
                         [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].forEach(([dx,dy,dz]) => {
                             const nx=x+dx, ny=y+dy, nz=z+dz, neighborKey=ctx.keyOf(nx,ny,nz), neighborType=ctx.worldMap.get(neighborKey);
                             if (!neighborType) return;
-                            const nck = `${Math.floor(nx / ctx.CHUNK_SIZE)},${Math.floor(nz / ctx.CHUNK_SIZE)}`;
+                            const ncx = Math.floor(nx / ctx.CHUNK_SIZE);
+                            const ncz = Math.floor(nz / ctx.CHUNK_SIZE);
+                            const nck = `${ncx},${ncz}`;
                             const nChunk = ctx.chunkInstanceGroups.get(nck);
-                            if (nChunk && nChunk.isMerged) return;
-                            if ((neighborType==='stone'||neighborType==='dirt'||neighborType==='grass')
-                                && !ctx.isBuriedTerrainBlock(nx,ny,nz,neighborType)
+                            if (nChunk && nChunk.isMerged) {
+                                if (!rebuiltNeighbors.has(nck)) {
+                                    rebuiltNeighbors.add(nck);
+                                    ctx.scheduleSingleChunkRebuild(ncx, ncz);
+                                }
+                                return;
+                            }
+                            if (!ctx.isBuriedTerrainBlock(nx,ny,nz,neighborType)
                                 && !ctx.blockInstanceMap.has(neighborKey) && !ctx.dynamicBlockMeshes.has(neighborKey)) {
                                 ctx.addBlockVisual(nx,ny,nz,neighborType);
                             }
@@ -791,7 +881,7 @@ export class WorldManager {
                     const wh = ctx.WORLD_HALF || 2000;
                     const seed = ctx.getWorldSeed();
                     const f = String(filter || '').trim().toLowerCase();
-                    const best = { toilet: null, club: null, bk: null };
+                    const best = { toilet: null, club: null, bk: null, stall: null };
                     const consider = (key, name, cx, cz, halfW, halfD) => {
                         const centerX = cx * cs + 8;
                         const centerZ = cz * cs + 8;
@@ -826,6 +916,16 @@ export class WorldManager {
                                     }
                                 }
                             }
+                            if (!f || 'ларек ларёк торговец мужик трава'.includes(f)) {
+                                const sh = Math.abs((gx * 32452843) ^ (gz * 49979687) ^ seed) % 5;
+                                if (sh <= 1) {
+                                    const scx = gx * 4 + 2;
+                                    const scz = gz * 4 + 2;
+                                    if (Math.hypot(scx * cs + 8, scz * cs + 8) >= 26) {
+                                        consider('stall', 'Ларёк (Торговец)', scx, scz, 4, 4);
+                                    }
+                                }
+                            }
                         }
                     }
                     if (!f || 'бургер кинг'.includes(f)) {
@@ -844,7 +944,7 @@ export class WorldManager {
                             }
                         }
                     }
-                    return [best.toilet, best.club, best.bk].filter(Boolean).sort((a, b) => a.dist - b.dist);
+                    return [best.toilet, best.club, best.bk, best.stall].filter(Boolean).sort((a, b) => a.dist - b.dist);
                 };
                 ctx.getStructureBaseY = function getStructureBaseY(centerX, centerZ, halfW, halfD) {
                     let maxY = ctx.getTerrainHeight(centerX, centerZ);
@@ -1404,29 +1504,57 @@ export class WorldManager {
                             for (let y = 1; y < topY; y++) {
                                 setIfEmpty(x, y, z, y < topY - 1 ? 'stone' : 'dirt');
                             }
-                            const isBeach = topY === 2 && Math.hypot(x, z) > 18;
-                            let surfaceBlock = isBeach ? 'planks' : 'grass';
+                            const isBeach = false;
+                            let surfaceBlock = 'grass';
                             if (biome === 'stone_hills') {
                                 surfaceBlock = ((x * 31 + z * 17) & 3) === 0 ? 'obsidian' : 'stone';
-                            } else if (biome === 'sakura' && !isBeach) {
+                            } else if (biome === 'sakura') {
                                 surfaceBlock = 'sakura_grass';
                             }
                             setIfEmpty(x, topY, z, surfaceBlock);
 
-                            // Снежный покров в зимнем биоме
-                            if (biome === 'snow' && !isBeach) {
-                                setIfEmpty(x, topY + 1, z, 'snow');
+                            // В горных местах (каменные холмы / высокие скалы) торчат жилы золотой руды по 1-2 блока (добываются только динамитом)
+                            if (biome === 'stone_hills' || (topY >= 9 && (surfaceBlock === 'stone' || surfaceBlock === 'obsidian'))) {
+                                const oreHash = Math.abs((x * 19349663) ^ (z * 83492791) ^ ctx.getWorldSeed()) % 29;
+                                if (oreHash === 5) {
+                                    ctx.indexWorldBlock(x, topY, z, 'gold_ore');
+                                    if ((oreHash + x + z) % 2 === 0 && !(ctx.protectedStructureCols && ctx.protectedStructureCols.has(`${x + 1},${z}`))) {
+                                        ctx.indexWorldBlock(x + 1, topY, z, 'gold_ore');
+                                    }
+                                }
                             }
 
-                            const herbHash = Math.abs((x * 83492791) ^ (z * 297121507)) % (biome === 'forest' || biome === 'sakura' ? 113 : 211);
+                            const herbHash = Math.abs((x * 83492791) ^ (z * 297121507)) % (biome === 'forest' || biome === 'sakura' ? 2803 : 4211);
                             if (herbHash === 19 && Math.hypot(x, z) > 12 && !isBeach && biome !== 'snow' && biome !== 'stone_hills') {
                                 setIfEmpty(x, topY + 1, z, 'herb_plant');
                             }
 
-                            // Процедурные деревья в открытом мире с учётом биома
                             const treeMod = biome === 'forest' ? 79 : (biome === 'sakura' ? 109 : (biome === 'snow' ? 149 : (biome === 'stone_hills' ? 389 : 197)));
                             const hash = Math.abs((x * 73856093) ^ (z * 19349663)) % treeMod;
-                            if (hash === 7 && Math.hypot(x, z) > 10 && !isBeach && biome !== 'stone_hills') {
+                            const hasTree = (hash === 7 && Math.hypot(x, z) > 10 && !isBeach && biome !== 'stone_hills');
+
+                            // Плавный переход рельефа: ставим полублоки со всех 8 сторон у подножия подъёмов (включая углы и крутые склоны)
+                            if (!hasTree) {
+                                let hasHigherNeighbor = false;
+                                for (let ox = -1; ox <= 1 && !hasHigherNeighbor; ox++) {
+                                    for (let oz = -1; oz <= 1; oz++) {
+                                        if (ox === 0 && oz === 0) continue;
+                                        if (ctx.getTerrainHeight(x + ox, z + oz) >= topY + 1) {
+                                            hasHigherNeighbor = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (hasHigherNeighbor) {
+                                    const transitionSlab = biome === 'sakura'
+                                        ? 'sakura_grass_slab'
+                                        : (biome === 'stone_hills' ? 'stone_slab' : 'grass_slab');
+                                    setIfEmpty(x, topY + 1, z, transitionSlab);
+                                }
+                            }
+
+                            // Процедурные деревья в открытом мире с учётом биома (до снега, чтобы снег не мешал стволам)
+                            if (hasTree) {
                                 const leafBlock = biome === 'sakura' ? 'sakura_leaves' : 'leaves';
                                 for (let ty = topY + 1; ty <= topY + 4; ty++) {
                                     setIfEmpty(x, ty, z, 'wood');
@@ -1444,14 +1572,170 @@ export class WorldManager {
                                     }
                                 }
                             }
+
+                            // Снежный покров в зимнем биоме (тонкий слой только там, где нет дерева/травы/полублока)
+                            if (biome === 'snow' && !isBeach && !hasTree) {
+                                setIfEmpty(x, topY + 1, z, 'snow');
+                            }
                         }
                     }
-                    // Генерация данжей: сначала Бургер Кинг (приоритет), затем клуб и туалеты
+                    // Генерация данжей: сначала Бургер Кинг (приоритет), затем ларёк с травой, клуб и туалеты
                     ctx.tryGenerateBurgerKingDungeon(cx, cz, startX, startZ);
+                    ctx.tryGenerateHerbStall(cx, cz, startX, startZ);
                     ctx.tryGenerateClubDungeon(cx, cz, startX, startZ);
                     ctx.tryGenerateToiletDungeon(cx, cz, startX, startZ);
                     return true;
                 }
+
+                ctx.herbStalls = [];
+                ctx.countInventoryItem = (itemId) => {
+                    let total = 0;
+                    if (ctx.hotbar && ctx.hotbarCounts) {
+                        for (let i = 0; i < ctx.hotbar.length; i++) {
+                            if (ctx.hotbar[i] === itemId) total += (ctx.hotbarCounts[i] || 0);
+                        }
+                    }
+                    if (ctx.invStorage) {
+                        for (let i = 0; i < ctx.invStorage.length; i++) {
+                            const e = ctx.invStorage[i];
+                            if (e && e.id === itemId) total += (e.count || 0);
+                        }
+                    }
+                    return total;
+                };
+                ctx.consumeInventoryItem = (itemId, amount) => {
+                    let left = amount;
+                    if (ctx.hotbar && ctx.hotbarCounts) {
+                        for (let i = 0; i < ctx.hotbar.length && left > 0; i++) {
+                            if (ctx.hotbar[i] === itemId && ctx.hotbarCounts[i] > 0) {
+                                const take = Math.min(left, ctx.hotbarCounts[i]);
+                                ctx.hotbarCounts[i] -= take;
+                                left -= take;
+                                if (ctx.hotbarCounts[i] <= 0) ctx.hotbar[i] = null;
+                            }
+                        }
+                    }
+                    if (ctx.invStorage) {
+                        for (let i = 0; i < ctx.invStorage.length && left > 0; i++) {
+                            const e = ctx.invStorage[i];
+                            if (e && e.id === itemId && e.count > 0) {
+                                const take = Math.min(left, e.count);
+                                e.count -= take;
+                                left -= take;
+                                if (e.count <= 0) ctx.invStorage[i] = null;
+                            }
+                        }
+                    }
+                    ctx.renderHotbar?.();
+                    ctx.renderInvStorage?.();
+                    return left === 0;
+                };
+                ctx.getNearbyHerbStall = (maxDist = 4.6) => {
+                    if (!ctx.player || !ctx.player.pos || !ctx.herbStalls.length) return null;
+                    let best = null, bestD = maxDist;
+                    for (let i = 0; i < ctx.herbStalls.length; i++) {
+                        const s = ctx.herbStalls[i];
+                        const d = Math.hypot(ctx.player.pos.x - s.cx, ctx.player.pos.z - s.cz);
+                        if (d < bestD && Math.abs(ctx.player.pos.y - s.y) < 4) {
+                            bestD = d;
+                            best = s;
+                        }
+                    }
+                    return best;
+                };
+                window.talkToHerbDealer = () => {
+                    const stall = ctx.getNearbyHerbStall();
+                    if (!stall) return false;
+                    const goldCount = ctx.countInventoryItem('gold_ore');
+                    if (goldCount >= 5) {
+                        ctx.showToast?.('🧔 Мужик: «Накопил? Жми [H], продам 1 порошок за 5 золотой руды!»');
+                    } else {
+                        ctx.showToast?.(`🧔 Мужик: «Продам траву по секрету, но только за 5 блоков золотой руды! (У тебя ${goldCount}/5, ищи в горах и взрывай динамитом)»`);
+                    }
+                    return true;
+                };
+                window.buyFromHerbDealer = () => {
+                    const stall = ctx.getNearbyHerbStall();
+                    if (!stall) return false;
+                    const goldCount = ctx.countInventoryItem('gold_ore');
+                    if (goldCount < 5) {
+                        ctx.showToast?.(`🧔 Мужик: «Мало руды! Надо 5 золотой руды (сейчас ${goldCount}/5).»`);
+                        return true;
+                    }
+                    if (ctx.consumeInventoryItem('gold_ore', 5)) {
+                        ctx.addItemToInventory?.('white_powder', 1);
+                        ctx.showToast?.('🤝 Куплено: 1× Белый порошок за 5 золотой руды!');
+                    }
+                    return true;
+                };
+                ctx.tryGenerateHerbStall = function tryGenerateHerbStall(cx, cz, startX, startZ) {
+                    const gx = Math.floor(cx / 4);
+                    const gz = Math.floor(cz / 4);
+                    if (cx !== gx * 4 + 2 || cz !== gz * 4 + 2) return;
+                    const stHash = Math.abs((gx * 32452843) ^ (gz * 49979687) ^ ctx.getWorldSeed()) % 5;
+                    if (stHash > 1) return;
+                    const centerX = startX + 8;
+                    const centerZ = startZ + 8;
+                    if (Math.hypot(centerX, centerZ) < 26) return;
+                    if (Math.abs(centerX) > ctx.WORLD_HALF - 16 || Math.abs(centerZ) > ctx.WORLD_HALF - 16) return;
+                    if (!ctx.canPlaceStructure(centerX, centerZ, 4, 4, 6)) return;
+                    const baseY = Math.max(3, ctx.getTerrainHeight(centerX, centerZ));
+                    ctx.registerStructure(centerX, centerZ, 3, 3, 'Ларёк с травой', baseY + 1);
+                    const putAt = (dx, y, dz, bt) => {
+                        const wx = centerX + dx, wz = centerZ + dz;
+                        if (ctx.protectedStructureCols) ctx.protectedStructureCols.add(`${wx},${wz}`);
+                        ctx.indexWorldBlock(wx, y, wz, bt);
+                    };
+                    for (let dx = -2; dx <= 2; dx++) {
+                        for (let dz = -2; dz <= 2; dz++) {
+                            for (let y = baseY - 2; y <= baseY; y++) putAt(dx, y, dz, y === baseY ? 'planks' : 'dirt');
+                            for (let y = baseY + 1; y <= baseY + 5; y++) ctx.unindexWorldBlock(centerX + dx, y, centerZ + dz);
+                        }
+                    }
+                    // Стойка, столбы, навес и колонка
+                    for (let dx = -2; dx <= 2; dx++) {
+                        putAt(dx, baseY + 1, 2, 'planks'); // прилавок спереди
+                        putAt(dx, baseY + 1, -2, 'wood'); // задняя стенка
+                        putAt(dx, baseY + 2, -2, 'planks');
+                        putAt(dx, baseY + 3, -2, 'planks');
+                    }
+                    [[-2, 2], [2, 2], [-2, -2], [2, -2]].forEach(([px, pz]) => {
+                        putAt(px, baseY + 1, pz, 'wood');
+                        putAt(px, baseY + 2, pz, 'wood');
+                        putAt(px, baseY + 3, pz, 'wood');
+                    });
+                    for (let dx = -2; dx <= 2; dx++) {
+                        for (let dz = -2; dz <= 2; dz++) {
+                            putAt(dx, baseY + 4, dz, (dx + dz) % 2 === 0 ? 'pink' : 'white_concrete');
+                        }
+                    }
+                    putAt(0, baseY + 3, 2, 'lamp');
+                    putAt(-1, baseY + 2, 2, 'herb_plant');
+                    putAt(2, baseY + 1, 1, 'jukebox'); // колонка рядом с ларьком
+                    // Спавн мужика-продавца за прилавком
+                    if (typeof ctx.buildHumanoidRig === 'function' && ctx.scene) {
+                        const rig = ctx.buildHumanoidRig({
+                            silhouette: 'male',
+                            outfit: 'hoodie',
+                            skinColor: '#e0b394',
+                            shirtColor: '#1e293b',
+                            pantsColor: '#0f172a',
+                            hairColor: '#1f2937'
+                        });
+                        rig.root.position.set(centerX, baseY + 0.5, centerZ + 0.8);
+                        ctx.scene.add(rig.root);
+                    }
+                    if (!ctx.herbStalls.some((s) => s.cx === centerX && s.cz === centerZ)) {
+                        ctx.herbStalls.push({
+                            cx: centerX,
+                            y: baseY + 1,
+                            cz: centerZ,
+                            speakerX: centerX + 2,
+                            speakerY: baseY + 1,
+                            speakerZ: centerZ + 1
+                        });
+                    }
+                };
 
                 ctx.tryGenerateBurgerKingDungeon = function tryGenerateBurgerKingDungeon(cx, cz, startX, startZ) {
                     // В каждом макро-блоке 6x6 чанков ставим Бургер Кинг в углу (1,1) с редким шансом 5%
@@ -1678,7 +1962,7 @@ export class WorldManager {
                         const type = ctx.worldMap.get(key);
                         if (!type) return;
                         const [x, y, z] = key.split(',').map(Number);
-                        if (type === 'herb_plant' || type === 'brewing_stand' || type === 'jukebox') {
+                        if (type === 'herb_plant' || type === 'herb_sprout_1' || type === 'herb_sprout_2' || type === 'brewing_stand' || type === 'grinder' || type === 'jukebox') {
                             if (!ctx.blockInstanceMap.has(key) && !ctx.dynamicBlockMeshes.has(key)) ctx.addBlockVisual(x, y, z, type);
                             return;
                         }
@@ -1724,7 +2008,8 @@ export class WorldManager {
                     Object.entries(batches).forEach(([type, positions]) => {
                         const def = ctx.BLOCK_TYPES[type];
                         const geo = ctx.chunkGeometries[type] || (def.isThinLayer ? ctx.snowLayerGeo : (def.isSlab ? ctx.slabGeo : (def.isStairs ? ctx.stairsGeo : ctx.unitBoxGeo)));
-                        const mat = type === 'toilet' ? ctx.toiletMaterial : (type === 'end_rod' ? ctx.endRodMaterial : def.materials);
+                        const rawMat = type === 'toilet' ? ctx.toiletMaterial : (type === 'end_rod' ? ctx.endRodMaterial : def.materials);
+                        const mat = (Array.isArray(rawMat) && rawMat.length && rawMat.every((m) => m === rawMat[0])) ? rawMat[0] : rawMat;
                         const mesh = new ctx.THREE.InstancedMesh(geo, mat, positions.length);
                         mesh.castShadow = false;
                         mesh.receiveShadow = true;
@@ -2038,10 +2323,10 @@ export class WorldManager {
                 }
 
                 ctx.checkPlayerCollision = function checkPlayerCollision(nx, ny, nz, forVertical = false, skipHead = false) {
-                    const hw = 0.26;
+                    const hw = 0.28;
                     const heights = forVertical
-                        ? [0.05, 1.65]
-                        : (skipHead ? [0.38, 0.88] : [0.38, 0.88, 1.48]);
+                        ? [0.05, 1.32, 1.74]
+                        : (skipHead ? [0.38, 0.88] : [0.38, 0.88, 1.30, 1.56, 1.74]);
                     for (let h of heights) {
                         if (
                             ctx.isSolidBlockAt(nx - hw, ny + h, nz - hw, forVertical) ||

@@ -1612,56 +1612,64 @@ ctx.playerSkinConfig = Object.assign({}, ctx.PRESETS.bald_man);
 
                     function buildSmoothArm(sideSign) {
                         const armPivot = new ctx.THREE.Group();
+                        const elbowPivot = new ctx.THREE.Group();
                         if (cfg.silhouette === 'female') {
                             armPivot.position.set(sideSign * 0.215, 0.26, 0);
                             const shoulderJoint = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.056, 48, 32), upperArmMat);
                             const upperArm = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.052, 0.043, 0.24, 48, 8), upperArmMat);
                             upperArm.position.set(0, -0.12, 0);
+                            elbowPivot.position.set(0, -0.24, 0);
                             const elbowJoint = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.043, 40, 28), skinMat);
-                            elbowJoint.position.set(0, -0.24, 0);
                             const foreArm = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.042, 0.032, 0.23, 48, 8), skinMat);
-                            foreArm.position.set(0, -0.355, 0);
+                            foreArm.position.set(0, -0.115, 0);
                             const handMesh = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.036, 32, 24), skinMat);
                             handMesh.scale.set(0.75, 1.35, 0.95);
-                            handMesh.position.set(0, -0.49, 0.005);
-                            armPivot.add(shoulderJoint, upperArm, elbowJoint, foreArm, handMesh);
+                            handMesh.position.set(0, -0.25, 0.005);
+                            elbowPivot.add(elbowJoint, foreArm, handMesh);
                             // Extra rounded segment meshes along the arm, plus tiny square knuckle details.
                             for (let k = 0; k < 4; k++) {
                                 const bead = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.022 - k * 0.002, 24, 18), skinMat);
-                                bead.position.set(0, -0.285 - k * 0.052, 0.018);
+                                bead.position.set(0, -0.045 - k * 0.052, 0.018);
                                 bead.scale.set(0.82, 1.18, 0.72);
-                                armPivot.add(bead);
+                                elbowPivot.add(bead);
                             }
                             for (let f = -1; f <= 1; f++) {
                                 const knuckle = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.012, 0.014, 0.012), skinMat);
-                                knuckle.position.set(f * 0.014, -0.493, 0.029);
-                                armPivot.add(knuckle);
+                                knuckle.position.set(f * 0.014, -0.253, 0.029);
+                                elbowPivot.add(knuckle);
                             }
 
                             if (!isSwimFemale) {
                                 const cuff = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.046, 0.048, 0.038, 20), whiteMat);
-                                cuff.position.set(0, -0.235, 0);
-                                armPivot.add(cuff);
+                                cuff.position.set(0, 0.005, 0);
+                                elbowPivot.add(cuff);
                             }
+                            armPivot.add(shoulderJoint, upperArm, elbowPivot);
                         } else {
                             armPivot.position.set(sideSign * 0.265, 0.27, 0);
                             const shoulderJoint = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.078, 18, 14), upperArmMat);
                             const upperArm = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.076, 0.068, 0.25, 18), upperArmMat);
                             upperArm.position.set(0, -0.125, 0);
+                            elbowPivot.position.set(0, -0.25, 0);
+                            const elbowJoint = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.066, 18, 14), skinMat);
                             const foreArm = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.066, 0.056, 0.27, 18), skinMat);
-                            foreArm.position.set(0, -0.38, 0);
+                            foreArm.position.set(0, -0.13, 0);
                             const handMesh = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.058, 14, 12), skinMat);
-                            handMesh.position.set(0, -0.53, 0);
-                            armPivot.add(shoulderJoint, upperArm, foreArm, handMesh);
+                            handMesh.position.set(0, -0.28, 0);
+                            elbowPivot.add(elbowJoint, foreArm, handMesh);
+                            armPivot.add(shoulderJoint, upperArm, elbowPivot);
                         }
+                        armPivot.userData.elbowPivot = elbowPivot;
                         return armPivot;
                     }
 
                     const leftArmPivot = buildSmoothArm(1);
                     const rightArmPivot = buildSmoothArm(-1);
+                    const leftElbowPivot = leftArmPivot.userData.elbowPivot;
+                    const rightElbowPivot = rightArmPivot.userData.elbowPivot;
                     bodyPivot.add(leftArmPivot, rightArmPivot);
 
-                    // НОГИ (ПЛАВНЫЕ, ИЗЯЩНЫЕ, БЕЗ РЕЗКИХ ГРАНЕЙ)
+                    // НОГИ (ПЛАВНЫЕ, ИЗЯЩНЫЕ, С КОЛЕНЯМИ И БЕЗ РЕЗКИХ ГРАНЕЙ)
                     const leftLegPivot = new ctx.THREE.Group();
                     leftLegPivot.position.set(0.098, -0.31, 0);
                     const rightLegPivot = new ctx.THREE.Group();
@@ -1673,14 +1681,7 @@ ctx.playerSkinConfig = Object.assign({}, ctx.PRESETS.bald_man);
                             const thigh = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.096, 0.062, 0.28, 40, 4), skinMat);
                             thigh.scale.set(1.08, 1.0, 1.0);
                             thigh.position.set(0, -0.14, 0);
-                            const kneeJoint = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.058, 32, 24), skinMat);
-                            kneeJoint.position.set(0, -0.28, 0.004);
-
-                            const calfMat = isSwimFemale ? skinMat : darkMat;
-                            const calf = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.058, 0.038, 0.28, 36, 4), calfMat);
-                            calf.position.set(0, -0.42, 0);
-                            lp.add(hipJoint, thigh, kneeJoint, calf);
-                            // Multiple overlapping high-resolution ellipsoids create a denser thigh and calf form.
+                            lp.add(hipJoint, thigh);
                             for (let j = 0; j < 4; j++) {
                                 const y = -0.075 - j * 0.052;
                                 const r = 0.048 - j * 0.004;
@@ -1689,45 +1690,67 @@ ctx.playerSkinConfig = Object.assign({}, ctx.PRESETS.bald_man);
                                 muscle.scale.set(1.0 + j * 0.025, 1.45, 0.78);
                                 lp.add(muscle);
                             }
+
+                            const kneePivot = new ctx.THREE.Group();
+                            kneePivot.position.set(0, -0.28, 0);
+                            const kneeJoint = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.058, 32, 24), skinMat);
+                            kneeJoint.position.set(0, 0, 0.004);
+
+                            const calfMat = isSwimFemale ? skinMat : darkMat;
+                            const calf = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.058, 0.038, 0.28, 36, 4), calfMat);
+                            calf.position.set(0, -0.14, 0);
+                            kneePivot.add(kneeJoint, calf);
                             for (let j = 0; j < 3; j++) {
                                 const shin = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.026 - j * 0.003, 28, 20), calfMat);
-                                shin.position.set(0, -0.345 - j * 0.064, 0.012);
+                                shin.position.set(0, -0.065 - j * 0.064, 0.012);
                                 shin.scale.set(0.82, 1.35, 0.76);
-                                lp.add(shin);
+                                kneePivot.add(shin);
                             }
                             // Tiny square panel/stitch elements on the footwear and legwear.
                             for (let f = -1; f <= 1; f++) {
                                 const detail = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.012, 0.018, 0.006), whiteMat);
-                                detail.position.set(f * 0.018, -0.565, 0.061);
-                                lp.add(detail);
+                                detail.position.set(f * 0.018, -0.285, 0.061);
+                                kneePivot.add(detail);
                             }
 
                             if (!isSwimFemale) {
                                 const stripe = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.060, 0.060, 0.034, 24), whiteMat);
-                                stripe.position.set(0, -0.295, 0);
-                                lp.add(stripe);
+                                stripe.position.set(0, -0.015, 0);
+                                kneePivot.add(stripe);
                             }
 
                             const shoeColor = isSwimFemale ? shirtMat : mat('#be185d');
                             const shoeBody = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.048, 18, 14), shoeColor);
                             shoeBody.scale.set(0.92, 0.72, 1.55);
-                            shoeBody.position.set(0, -0.565, 0.022);
+                            shoeBody.position.set(0, -0.285, 0.022);
                             const sole = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.045, 0.048, 0.022, 20), whiteMat);
                             sole.scale.set(0.95, 1.0, 1.55);
-                            sole.position.set(0, -0.59, 0.022);
-                            lp.add(shoeBody, sole);
+                            sole.position.set(0, -0.31, 0.022);
+                            kneePivot.add(shoeBody, sole);
+                            lp.add(kneePivot);
+                            lp.userData.kneePivot = kneePivot;
                         });
                     } else {
                         const legLen = isPlayer ? 0.80 : 0.60;
+                        const halfLen = legLen * 0.5;
                         [leftLegPivot, rightLegPivot].forEach((lp) => {
-                            const legMesh = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.088, 0.072, legLen, 20), pantsMat);
-                            legMesh.position.set(0, -legLen * 0.5, 0);
+                            const thighMesh = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.088, 0.078, halfLen, 20), pantsMat);
+                            thighMesh.position.set(0, -halfLen * 0.5, 0);
+                            const kneePivot = new ctx.THREE.Group();
+                            kneePivot.position.set(0, -halfLen, 0);
+                            const kneeJoint = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.076, 16, 12), pantsMat);
+                            const calfMesh = new ctx.THREE.Mesh(new ctx.THREE.CylinderGeometry(0.078, 0.070, halfLen, 20), pantsMat);
+                            calfMesh.position.set(0, -halfLen * 0.5, 0);
                             const shoeMale = new ctx.THREE.Mesh(new ctx.THREE.SphereGeometry(0.076, 16, 12), darkMat);
                             shoeMale.scale.set(0.98, 0.65, 1.45);
-                            shoeMale.position.set(0, -legLen + 0.02, 0.025);
-                            lp.add(legMesh, shoeMale);
+                            shoeMale.position.set(0, -halfLen + 0.02, 0.025);
+                            kneePivot.add(kneeJoint, calfMesh, shoeMale);
+                            lp.add(thighMesh, kneePivot);
+                            lp.userData.kneePivot = kneePivot;
                         });
                     }
+                    const leftKneePivot = leftLegPivot.userData.kneePivot;
+                    const rightKneePivot = rightLegPivot.userData.kneePivot;
                     bodyPivot.add(leftLegPivot, rightLegPivot);
 
                     // ЦЕНТРАЛЬНАЯ 3-Я РУКА НА ГРУДИ ИГРОКА
@@ -1753,8 +1776,12 @@ ctx.playerSkinConfig = Object.assign({}, ctx.PRESETS.bald_man);
                     headGroup.name = 'mixamorigHead';
                     leftArmPivot.name = 'mixamorigLeftArm';
                     rightArmPivot.name = 'mixamorigRightArm';
+                    if (leftElbowPivot) leftElbowPivot.name = 'mixamorigLeftForeArm';
+                    if (rightElbowPivot) rightElbowPivot.name = 'mixamorigRightForeArm';
                     leftLegPivot.name = 'mixamorigLeftUpLeg';
                     rightLegPivot.name = 'mixamorigRightUpLeg';
+                    if (leftKneePivot) leftKneePivot.name = 'mixamorigLeftLeg';
+                    if (rightKneePivot) rightKneePivot.name = 'mixamorigRightLeg';
 
                     const rig = {
                         root,
@@ -1763,8 +1790,12 @@ ctx.playerSkinConfig = Object.assign({}, ctx.PRESETS.bald_man);
                         headGroup,
                         leftArmPivot,
                         rightArmPivot,
+                        leftElbowPivot,
+                        rightElbowPivot,
                         leftLegPivot,
                         rightLegPivot,
+                        leftKneePivot,
+                        rightKneePivot,
                         thirdArmPivot,
                         thirdArmMesh,
                         thirdArmTip,

@@ -272,14 +272,82 @@ export class GameLoop {
                                                 const bt = ctx.worldMap.get(ctx.keyOf(px, sy, pz));
                                                 if (bt && bt !== 'snow') { py = sy; break; }
                                             }
-                                            if (py !== null && !ctx.worldMap.has(ctx.keyOf(px, py + 1, pz))) {
-                                                ctx.setBlockData(px, py + 1, pz, 'snow');
+                                            if (py !== null) {
+                                                const topType = ctx.worldMap.get(ctx.keyOf(px, py, pz));
+                                                if (topType === 'grow_soil') {
+                                                    ctx.setBlockData(px, py, pz, 'wet_grow_soil');
+                                                } else if (topType !== 'wet_grow_soil' && !ctx.worldMap.has(ctx.keyOf(px, py + 1, pz))) {
+                                                    ctx.setBlockData(px, py + 1, pz, 'snow');
+                                                }
                                             }
                                         }
                                     }
                                 }
                                 ctx.scene.remove(b.mesh);
                                 window._snowBullets.splice(i, 1);
+                            }
+                        }
+                    }
+                    // Рост посаженной лунной травы на увлажнённой почве под фитолампой
+                    if (ctx.growingHerbs && ctx.growingHerbs.size > 0) {
+                        ctx.growingHerbs.forEach((hg, hk) => {
+                            const cur = ctx.worldMap && ctx.worldMap.get(hk);
+                            const soil = ctx.worldMap && ctx.worldMap.get(ctx.keyOf(hg.x, hg.y - 1, hg.z));
+                            if (!cur || (cur !== 'herb_sprout_1' && cur !== 'herb_sprout_2') || soil !== 'wet_grow_soil') {
+                                ctx.growingHerbs.delete(hk);
+                                return;
+                            }
+                            const elapsed = now - hg.plantedAt;
+                            if (hg.stage === 1 && elapsed >= 6000) {
+                                hg.stage = 2;
+                                ctx.setBlockData(hg.x, hg.y, hg.z, 'herb_sprout_2');
+                            } else if (hg.stage === 2 && elapsed >= 12000) {
+                                ctx.setBlockData(hg.x, hg.y, hg.z, 'herb_plant');
+                                ctx.growingHerbs.delete(hk);
+                            }
+                        });
+                    }
+                    // Музыка колонки у ларька (единый Audio-инстанс, макс. громкость 40%; пропадает если сломать колонку) и подсказка диалога
+                    if (ctx.herbStalls && ctx.herbStalls.length > 0 && ctx.player && ctx.player.pos) {
+                        let nearStall = null;
+                        let closestDist = Infinity;
+                        for (let i = 0; i < ctx.herbStalls.length; i++) {
+                            const st = ctx.herbStalls[i];
+                            const d = Math.hypot(ctx.player.pos.x - st.cx, ctx.player.pos.z - st.cz);
+                            const sx = typeof st.speakerX === 'number' ? st.speakerX : (st.cx + 2);
+                            const sy = typeof st.speakerY === 'number' ? st.speakerY : st.y;
+                            const sz = typeof st.speakerZ === 'number' ? st.speakerZ : (st.cz + 1);
+                            const hasSpeaker = !!(ctx.worldMap && ctx.keyOf && ctx.worldMap.get(ctx.keyOf(sx, sy, sz)) === 'jukebox');
+                            if (hasSpeaker && d < closestDist) closestDist = d;
+                            if (d < 4.6 && Math.abs(ctx.player.pos.y - st.y) < 4) nearStall = st;
+                        }
+                        if (closestDist < 28) {
+                            if (!window._herbStallAudio) {
+                                window._herbStallAudio = new Audio('https://knede4.github.io/izibridhi.mp3');
+                                window._herbStallAudio.loop = true;
+                                window._herbStallAudio.crossOrigin = 'anonymous';
+                            }
+                            window._herbStallAudio.volume = Math.max(0, Math.min(0.40, 0.40 * (1 - closestDist / 28)));
+                            if (window._herbStallAudio.paused && !window._herbStallAudioBlocked) {
+                                window._herbStallAudio.play().catch(() => { window._herbStallAudioBlocked = true; });
+                            }
+                        } else if (window._herbStallAudio && !window._herbStallAudio.paused) {
+                            window._herbStallAudio.volume = 0;
+                            window._herbStallAudio.pause();
+                        }
+                        const dWrap = document.getElementById('dealer-prompt-wrap');
+                        if (dWrap) {
+                            if (nearStall && !ctx.carriedEntity) {
+                                const goldN = typeof ctx.countInventoryItem === 'function' ? ctx.countInventoryItem('gold_ore') : 0;
+                                const dTxt = document.getElementById('dealer-prompt-text');
+                                if (dTxt) {
+                                    dTxt.textContent = goldN >= 5
+                                        ? `🧔 Мужик: Накопил? (${goldN}/5 руды) — купи 1 порошок!`
+                                        : `🧔 Мужик у ларька (Золотой руды: ${goldN}/5)`;
+                                }
+                                dWrap.classList.remove('hidden');
+                            } else {
+                                dWrap.classList.add('hidden');
                             }
                         }
                     }
@@ -554,28 +622,21 @@ export class GameLoop {
                             && ctx.checkPlayerCollision(ctx.player.pos.x, ctx.player.pos.y, ctx.player.pos.z, false, false);
                         if (!ctx.checkPlayerCollision(ctx.player.pos.x + vx * dt, ctx.player.pos.y, ctx.player.pos.z, false, isCeilingWedged)) {
                             ctx.player.pos.x += vx * dt;
-                        } else if (inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x + vx * dt, ctx.player.pos.y + 0.32, ctx.player.pos.z, false, isCeilingWedged)) {
+                        } else if (ctx.player.onGround && inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x + vx * dt, ctx.player.pos.y + 0.32, ctx.player.pos.z, false, isCeilingWedged)) {
                             ctx.player.pos.x += vx * dt;
                             ctx.player.pos.y += 0.30;
-                        } else if (!inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x + vx * dt, ctx.player.pos.y + 0.55, ctx.player.pos.z, false, isCeilingWedged)) {
+                        } else if (ctx.player.onGround && !inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x + vx * dt, ctx.player.pos.y + 0.55, ctx.player.pos.z, false, isCeilingWedged)) {
                             ctx.player.pos.x += vx * dt;
                             ctx.player.pos.y += 0.52;
-                        } else if (!inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x + vx * dt, ctx.player.pos.y + 1.05, ctx.player.pos.z, false, isCeilingWedged)) {
-                            // Автошаг на холмы высотой 1 блок в открытом мире
-                            ctx.player.pos.x += vx * dt;
-                            ctx.player.pos.y += 1.02;
                         }
                         if (!ctx.checkPlayerCollision(ctx.player.pos.x, ctx.player.pos.y, ctx.player.pos.z + vz * dt, false, isCeilingWedged)) {
                             ctx.player.pos.z += vz * dt;
-                        } else if (inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x, ctx.player.pos.y + 0.32, ctx.player.pos.z + vz * dt, false, isCeilingWedged)) {
+                        } else if (ctx.player.onGround && inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x, ctx.player.pos.y + 0.32, ctx.player.pos.z + vz * dt, false, isCeilingWedged)) {
                             ctx.player.pos.z += vz * dt;
                             ctx.player.pos.y += 0.30;
-                        } else if (!inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x, ctx.player.pos.y + 0.55, ctx.player.pos.z + vz * dt, false, isCeilingWedged)) {
+                        } else if (ctx.player.onGround && !inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x, ctx.player.pos.y + 0.55, ctx.player.pos.z + vz * dt, false, isCeilingWedged)) {
                             ctx.player.pos.z += vz * dt;
                             ctx.player.pos.y += 0.52;
-                        } else if (!inBkModel && !ctx.checkPlayerCollision(ctx.player.pos.x, ctx.player.pos.y + 1.05, ctx.player.pos.z + vz * dt, false, isCeilingWedged)) {
-                            ctx.player.pos.z += vz * dt;
-                            ctx.player.pos.y += 1.02;
                         }
 
                         ctx.player.pos.x = Math.max(-ctx.WORLD_HALF + 2, Math.min(ctx.WORLD_HALF - 2, ctx.player.pos.x));
@@ -839,8 +900,12 @@ export class GameLoop {
                                     const bHead = bMap.head;
                                     const bLArm = bMap.upperarm_l || bMap.leftarm;
                                     const bRArm = bMap.upperarm_r || bMap.rightarm;
+                                    const bLForeArm = bMap.lowerarm_l || bMap.leftforearm || bMap.forearm_l;
+                                    const bRForeArm = bMap.lowerarm_r || bMap.rightforearm || bMap.forearm_r;
                                     const bLLeg = bMap.thigh_l || bMap.leftupleg;
                                     const bRLeg = bMap.thigh_r || bMap.rightupleg;
+                                    const bLKnee = bMap.calf_l || bMap.leftleg || bMap.shin_l;
+                                    const bRKnee = bMap.calf_r || bMap.rightleg || bMap.shin_r;
                                     fbx.updateMatrixWorld(true);
                                     const restQ = {};
                                     const qW = (b) => { const q = new TR.Quaternion(); if (b) b.getWorldQuaternion(q); return q; };
@@ -848,15 +913,24 @@ export class GameLoop {
                                     if (bHead) restQ.head = qW(bHead).invert();
                                     if (bLArm) restQ.lArm = qW(bLArm).invert();
                                     if (bRArm) restQ.rArm = qW(bRArm).invert();
+                                    if (bLForeArm) restQ.lForeArm = qW(bLForeArm).invert();
+                                    if (bRForeArm) restQ.rForeArm = qW(bRForeArm).invert();
                                     if (bLLeg) restQ.lLeg = qW(bLLeg).invert();
                                     if (bRLeg) restQ.rLeg = qW(bRLeg).invert();
+                                    if (bLKnee) restQ.lKnee = qW(bLKnee).invert();
+                                    if (bRKnee) restQ.rKnee = qW(bRKnee).invert();
                                     const restY = bHips ? bHips.getWorldPosition(new TR.Vector3()).y : 0;
                                     const fps = 30;
                                     const vTmp = new TR.Vector3();
-                                    const deltaArr = (b, invQ) => {
-                                        if (!b || !invQ) return [0, 0, 0, 1];
-                                        const q = qW(b).multiply(invQ);
-                                        return [+q.x.toFixed(4), +q.y.toFixed(4), +q.z.toFixed(4), +q.w.toFixed(4)];
+                                    const deltaQ = (b, invQ) => {
+                                        if (!b || !invQ) return new TR.Quaternion();
+                                        return qW(b).multiply(invQ);
+                                    };
+                                    const arrFromQ = (q) => [+q.x.toFixed(4), +q.y.toFixed(4), +q.z.toFixed(4), +q.w.toFixed(4)];
+                                    const localDeltaArr = (parentDelta, childB, childInvQ) => {
+                                        if (!childB || !childInvQ) return [0, 0, 0, 1];
+                                        const q = parentDelta.clone().invert().multiply(deltaQ(childB, childInvQ));
+                                        return arrFromQ(q);
                                     };
                                     clips.forEach((clip, ci) => {
                                         const mixer = new TR.AnimationMixer(fbx);
@@ -868,14 +942,22 @@ export class GameLoop {
                                             mixer.setTime(fi / fps);
                                             fbx.updateMatrixWorld(true);
                                             const dyRaw = bHips ? ((bHips.getWorldPosition(vTmp).y - restY) / 100) : 0;
+                                            const qLArm = deltaQ(bLArm, restQ.lArm);
+                                            const qRArm = deltaQ(bRArm, restQ.rArm);
+                                            const qLLeg = deltaQ(bLLeg, restQ.lLeg);
+                                            const qRLeg = deltaQ(bRLeg, restQ.rLeg);
                                             frames.push({
                                                 dy: Math.max(-0.18, Math.min(0.20, +dyRaw.toFixed(4))),
-                                                hips: deltaArr(bHips, restQ.hips),
-                                                head: deltaArr(bHead, restQ.head),
-                                                lArm: deltaArr(bLArm, restQ.lArm),
-                                                rArm: deltaArr(bRArm, restQ.rArm),
-                                                lLeg: deltaArr(bLLeg, restQ.lLeg),
-                                                rLeg: deltaArr(bRLeg, restQ.rLeg)
+                                                hips: arrFromQ(deltaQ(bHips, restQ.hips)),
+                                                head: arrFromQ(deltaQ(bHead, restQ.head)),
+                                                lArm: arrFromQ(qLArm),
+                                                rArm: arrFromQ(qRArm),
+                                                lForeArm: localDeltaArr(qLArm, bLForeArm, restQ.lForeArm),
+                                                rForeArm: localDeltaArr(qRArm, bRForeArm, restQ.rForeArm),
+                                                lLeg: arrFromQ(qLLeg),
+                                                rLeg: arrFromQ(qRLeg),
+                                                lKnee: localDeltaArr(qLLeg, bLKnee, restQ.lKnee),
+                                                rKnee: localDeltaArr(qRLeg, bRKnee, restQ.rKnee)
                                             });
                                         }
                                         act.stop();
@@ -898,8 +980,12 @@ export class GameLoop {
                             if (rig.headGroup) rig.headGroup.rotation.set(0, 0, 0);
                             if (rig.leftLegPivot) rig.leftLegPivot.rotation.set(0, 0, 0);
                             if (rig.rightLegPivot) rig.rightLegPivot.rotation.set(0, 0, 0);
+                            if (rig.leftKneePivot) rig.leftKneePivot.rotation.set(0, 0, 0);
+                            if (rig.rightKneePivot) rig.rightKneePivot.rotation.set(0, 0, 0);
                             if (rig.leftArmPivot) { rig.leftArmPivot.rotation.set(0, 0, 0); rig.leftArmPivot.scale.y = 1; }
                             if (rig.rightArmPivot) { rig.rightArmPivot.rotation.set(0, 0, 0); rig.rightArmPivot.scale.y = 1; }
+                            if (rig.leftElbowPivot) rig.leftElbowPivot.rotation.set(0, 0, 0);
+                            if (rig.rightElbowPivot) rig.rightElbowPivot.rotation.set(0, 0, 0);
                             rig._rakDz = 0;
                             rig._rakBoobX = 0;
                             rig._rakButtX = 0;
@@ -932,6 +1018,24 @@ export class GameLoop {
                             slerpQ(rig.rightArmPivot, f0.rArm, f1.rArm);
                             slerpQ(rig.leftLegPivot, f0.lLeg, f1.lLeg);
                             slerpQ(rig.rightLegPivot, f0.rLeg, f1.rLeg);
+                            if (f0.lForeArm && f1.lForeArm) {
+                                slerpQ(rig.leftElbowPivot, f0.lForeArm, f1.lForeArm);
+                                slerpQ(rig.rightElbowPivot, f0.rForeArm, f1.rForeArm);
+                            } else {
+                                const dyCrouch = Math.max(0, -(f0.dy || 0));
+                                if (rig.leftElbowPivot) rig.leftElbowPivot.rotation.set(-0.28 - dyCrouch * 1.4, 0, 0);
+                                if (rig.rightElbowPivot) rig.rightElbowPivot.rotation.set(-0.28 - dyCrouch * 1.4, 0, 0);
+                            }
+                            if (f0.lKnee && f1.lKnee) {
+                                slerpQ(rig.leftKneePivot, f0.lKnee, f1.lKnee);
+                                slerpQ(rig.rightKneePivot, f0.rKnee, f1.rKnee);
+                            } else {
+                                const dyCrouch = Math.max(0, -(f0.dy || 0));
+                                const lLift = rig.leftLegPivot ? Math.max(0, -rig.leftLegPivot.rotation.x) : 0;
+                                const rLift = rig.rightLegPivot ? Math.max(0, -rig.rightLegPivot.rotation.x) : 0;
+                                if (rig.leftKneePivot) rig.leftKneePivot.rotation.set(Math.min(1.3, 0.10 + dyCrouch * 3.5 + lLift * 0.55), 0, 0);
+                                if (rig.rightKneePivot) rig.rightKneePivot.rotation.set(Math.min(1.3, 0.10 + dyCrouch * 3.5 + rLift * 0.55), 0, 0);
+                            }
                             const lerpVal = (k) => (f0[k] || 0) + ((f1[k] || 0) - (f0[k] || 0)) * a;
                             rig._rakDz = lerpVal('dz');
                             rig._rakBoobX = lerpVal('boobX');
@@ -984,6 +1088,10 @@ export class GameLoop {
                         if (ctx.isSittingOnToilet && !ctx.carriedEntity && !ctx.isEditorOpen) {
                             ctx.playerRig.leftLegPivot.rotation.set(-Math.PI * 0.48, 0, 0);
                             ctx.playerRig.rightLegPivot.rotation.set(-Math.PI * 0.48, 0, 0);
+                            if (ctx.playerRig.leftKneePivot) ctx.playerRig.leftKneePivot.rotation.x = Math.PI * 0.46;
+                            if (ctx.playerRig.rightKneePivot) ctx.playerRig.rightKneePivot.rotation.x = Math.PI * 0.46;
+                            if (ctx.playerRig.leftElbowPivot) ctx.playerRig.leftElbowPivot.rotation.x = -0.35;
+                            if (ctx.playerRig.rightElbowPivot) ctx.playerRig.rightElbowPivot.rotation.x = -0.35;
                             if (ctx.playerRig.bodyPivot) {
                                 ctx.playerRig.bodyPivot.position.y = (ctx.playerSkinConfig?.silhouette !== 'female') ? 0.78 : 0.52;
                             }
@@ -993,6 +1101,16 @@ export class GameLoop {
                             const legSwing = Math.sin(ctx.player.stepPhase) * 0.55;
                             ctx.playerRig.leftLegPivot.rotation.x = legSwing;
                             ctx.playerRig.rightLegPivot.rotation.x = -legSwing;
+                            if (ctx.playerRig.leftKneePivot) {
+                                ctx.playerRig.leftKneePivot.rotation.x = !ctx.player.onGround
+                                    ? 0.55
+                                    : Math.max(0.04, Math.max(0, -legSwing) * 0.85 + Math.abs(legSwing) * 0.14);
+                            }
+                            if (ctx.playerRig.rightKneePivot) {
+                                ctx.playerRig.rightKneePivot.rotation.x = !ctx.player.onGround
+                                    ? 0.35
+                                    : Math.max(0.04, Math.max(0, legSwing) * 0.85 + Math.abs(legSwing) * 0.14);
+                            }
                         }
                         if (typeof ctx.playerRig.updateGlbBones === 'function') {
                             ctx.playerRig.updateGlbBones(dt);
@@ -1061,10 +1179,17 @@ export class GameLoop {
                                 if (ctx.armSwingTimer > 0) {
                                     ctx.armSwingTimer -= dt;
                                     ctx.playerRig.leftArmPivot.rotation.x = -1.2 * Math.sin((ctx.armSwingTimer / 0.24) * Math.PI);
+                                    if (ctx.playerRig.leftElbowPivot) ctx.playerRig.leftElbowPivot.rotation.x = -0.45;
                                 } else {
                                     ctx.playerRig.leftArmPivot.rotation.x = -legSwing * 0.45 - 0.15;
+                                    if (ctx.playerRig.leftElbowPivot) {
+                                        ctx.playerRig.leftElbowPivot.rotation.x = -0.14 - Math.max(0, -ctx.playerRig.leftArmPivot.rotation.x) * 0.55;
+                                    }
                                 }
                                 ctx.playerRig.rightArmPivot.rotation.x = legSwing * 0.45;
+                                if (ctx.playerRig.rightElbowPivot) {
+                                    ctx.playerRig.rightElbowPivot.rotation.x = -0.14 - Math.max(0, -ctx.playerRig.rightArmPivot.rotation.x) * 0.55;
+                                }
                             }
                         }
                     }
@@ -1149,6 +1274,10 @@ export class GameLoop {
                             ent.rig.rightLegPivot.rotation.x = -sw;
                             ent.rig.leftArmPivot.rotation.x = -sw * 0.5;
                             ent.rig.rightArmPivot.rotation.x = sw * 0.5;
+                            if (ent.rig.leftKneePivot) ent.rig.leftKneePivot.rotation.x = ent.isMoving ? Math.max(0.04, Math.max(0, -sw) * 0.85) : 0.04;
+                            if (ent.rig.rightKneePivot) ent.rig.rightKneePivot.rotation.x = ent.isMoving ? Math.max(0.04, Math.max(0, sw) * 0.85) : 0.04;
+                            if (ent.rig.leftElbowPivot) ent.rig.leftElbowPivot.rotation.x = ent.isMoving ? (-0.14 - Math.max(0, sw * 0.5) * 0.55) : -0.12;
+                            if (ent.rig.rightElbowPivot) ent.rig.rightElbowPivot.rotation.x = ent.isMoving ? (-0.14 - Math.max(0, -sw * 0.5) * 0.55) : -0.12;
                         }
                     }
 
@@ -1442,6 +1571,7 @@ export class GameLoop {
                                 ctx.climaxState.confettiTimer = 0;
                                 ctx.spawnConfettiBurst(24);
                                 ctx.triggerCharacterShout();
+                                if (typeof window.playClimaxFinishSound === 'function') window.playClimaxFinishSound();
                             }
                             const pct = Math.min(100, Math.round((ctx.shakeDuration / 3.2) * 100));
                             ctx.shakeProgressBar.style.width = `${pct}%`;
@@ -1845,17 +1975,34 @@ export class GameLoop {
                         ctx.camera.position.lerp(ctx.bossCutsceneCam.pos, 1 - Math.exp(-8 * dt));
                         ctx.camera.lookAt(ctx.bossCutsceneCam.lookAt);
                     } else if (ctx.cameraMode === 0) {
-                        if (Math.abs(ctx.camera.near - 0.22) > 0.01) {
-                            ctx.camera.near = 0.22;
+                        if (Math.abs(ctx.camera.near - 0.05) > 0.005) {
+                            ctx.camera.near = 0.05;
                             ctx.camera.updateProjectionMatrix();
                         }
-                        const eyeFwd = 0.16 + camZOff;
-                        window._camSmoothY = ctx.player.pos.y;
+                        if (typeof window._camSmoothY !== 'number' || Math.abs(ctx.player.pos.y - window._camSmoothY) > 2.8) {
+                            window._camSmoothY = ctx.player.pos.y;
+                        } else {
+                            window._camSmoothY += (ctx.player.pos.y - window._camSmoothY) * (1 - Math.exp(-24 * dt));
+                        }
+                        let eyeFwd = Math.min(0.10, 0.10 + camZOff);
                         const potionSway = ctx.potionActiveUntil > now ? Math.sin(ctx.potionJitterTime * 2.4) * 0.11 : 0;
+                        const eyeY = window._camSmoothY + 1.56 + camHeightOff + potionSway;
+                        let camX = ctx.player.pos.x - Math.sin(ctx.player.yaw) * eyeFwd + potionSway * Math.cos(ctx.player.yaw);
+                        let camZ = ctx.player.pos.z - Math.cos(ctx.player.yaw) * eyeFwd - potionSway * Math.sin(ctx.player.yaw);
+                        // Не даём камере проваливаться внутрь стены, если игрок упёрся в блок
+                        if (typeof ctx.isSolidBlockAt === 'function') {
+                            const probeDist = eyeFwd + 0.09;
+                            const px = ctx.player.pos.x - Math.sin(ctx.player.yaw) * probeDist;
+                            const pz = ctx.player.pos.z - Math.cos(ctx.player.yaw) * probeDist;
+                            if (ctx.isSolidBlockAt(px, eyeY, pz) || ctx.isSolidBlockAt(camX, eyeY, camZ)) {
+                                camX = ctx.player.pos.x;
+                                camZ = ctx.player.pos.z;
+                            }
+                        }
                         ctx.camera.position.set(
-                            ctx.player.pos.x - Math.sin(ctx.player.yaw) * eyeFwd + potionSway * Math.cos(ctx.player.yaw),
+                            camX,
                             window._camSmoothY + 1.56 + camHeightOff + potionSway,
-                            ctx.player.pos.z - Math.cos(ctx.player.yaw) * eyeFwd - potionSway * Math.sin(ctx.player.yaw)
+                            camZ
                         );
                         ctx.camera.rotation.set(ctx.player.pitch, ctx.player.yaw, 0, 'YXZ');
                     } else if (ctx.cameraMode === 1) {
@@ -1866,7 +2013,7 @@ export class GameLoop {
                         _cs.dir.set(Math.sin(ctx.player.yaw), -Math.sin(ctx.player.pitch) * 0.65, Math.cos(ctx.player.yaw)).normalize();
                         _cs.target.set(ctx.player.pos.x, ctx.player.pos.y + 1.55 + camHeightOff, ctx.player.pos.z).addScaledVector(_cs.dir, camThirdDist);
                         _cs.target.y = Math.max(3.8, _cs.target.y);
-                        ctx.camera.position.lerp(_cs.target, 1 - Math.exp(-32 * dt));
+                        ctx.camera.position.lerp(_cs.target, 1 - Math.exp(-18 * dt));
                         _cs.lookAt.set(ctx.player.pos.x, ctx.player.pos.y + 1.15 + camHeightOff * 0.6, ctx.player.pos.z);
                         ctx.camera.lookAt(_cs.lookAt);
                     } else {
@@ -1890,7 +2037,7 @@ export class GameLoop {
                             Math.max(3.85, ctx.player.pos.y + 1.35 + camHeightOff + _cs.dir.y * safeDist),
                             ctx.player.pos.z + _cs.dir.z * safeDist
                         );
-                        ctx.camera.position.lerp(_cs.target, 1 - Math.exp(-32 * dt));
+                        ctx.camera.position.lerp(_cs.target, 1 - Math.exp(-18 * dt));
                         _cs.lookAt.set(ctx.player.pos.x, ctx.player.pos.y + 1.1 + camHeightOff * 0.6, ctx.player.pos.z);
                         ctx.camera.lookAt(_cs.lookAt);
                     }
@@ -2229,14 +2376,82 @@ export class GameLoop {
                                                 const bt = ctx.worldMap.get(ctx.keyOf(px, sy, pz));
                                                 if (bt && bt !== 'snow') { py = sy; break; }
                                             }
-                                            if (py !== null && !ctx.worldMap.has(ctx.keyOf(px, py + 1, pz))) {
-                                                ctx.setBlockData(px, py + 1, pz, 'snow');
+                                            if (py !== null) {
+                                                const topType = ctx.worldMap.get(ctx.keyOf(px, py, pz));
+                                                if (topType === 'grow_soil') {
+                                                    ctx.setBlockData(px, py, pz, 'wet_grow_soil');
+                                                } else if (topType !== 'wet_grow_soil' && !ctx.worldMap.has(ctx.keyOf(px, py + 1, pz))) {
+                                                    ctx.setBlockData(px, py + 1, pz, 'snow');
+                                                }
                                             }
                                         }
                                     }
                                 }
                                 ctx.scene.remove(b.mesh);
                                 window._snowBullets.splice(i, 1);
+                            }
+                        }
+                    }
+                    // Рост посаженной лунной травы на увлажнённой почве под фитолампой
+                    if (ctx.growingHerbs && ctx.growingHerbs.size > 0) {
+                        ctx.growingHerbs.forEach((hg, hk) => {
+                            const cur = ctx.worldMap && ctx.worldMap.get(hk);
+                            const soil = ctx.worldMap && ctx.worldMap.get(ctx.keyOf(hg.x, hg.y - 1, hg.z));
+                            if (!cur || (cur !== 'herb_sprout_1' && cur !== 'herb_sprout_2') || soil !== 'wet_grow_soil') {
+                                ctx.growingHerbs.delete(hk);
+                                return;
+                            }
+                            const elapsed = now - hg.plantedAt;
+                            if (hg.stage === 1 && elapsed >= 6000) {
+                                hg.stage = 2;
+                                ctx.setBlockData(hg.x, hg.y, hg.z, 'herb_sprout_2');
+                            } else if (hg.stage === 2 && elapsed >= 12000) {
+                                ctx.setBlockData(hg.x, hg.y, hg.z, 'herb_plant');
+                                ctx.growingHerbs.delete(hk);
+                            }
+                        });
+                    }
+                    // Музыка колонки у ларька (единый Audio-инстанс, макс. громкость 40%; пропадает если сломать колонку) и подсказка диалога
+                    if (ctx.herbStalls && ctx.herbStalls.length > 0 && ctx.player && ctx.player.pos) {
+                        let nearStall = null;
+                        let closestDist = Infinity;
+                        for (let i = 0; i < ctx.herbStalls.length; i++) {
+                            const st = ctx.herbStalls[i];
+                            const d = Math.hypot(ctx.player.pos.x - st.cx, ctx.player.pos.z - st.cz);
+                            const sx = typeof st.speakerX === 'number' ? st.speakerX : (st.cx + 2);
+                            const sy = typeof st.speakerY === 'number' ? st.speakerY : st.y;
+                            const sz = typeof st.speakerZ === 'number' ? st.speakerZ : (st.cz + 1);
+                            const hasSpeaker = !!(ctx.worldMap && ctx.keyOf && ctx.worldMap.get(ctx.keyOf(sx, sy, sz)) === 'jukebox');
+                            if (hasSpeaker && d < closestDist) closestDist = d;
+                            if (d < 4.6 && Math.abs(ctx.player.pos.y - st.y) < 4) nearStall = st;
+                        }
+                        if (closestDist < 28) {
+                            if (!window._herbStallAudio) {
+                                window._herbStallAudio = new Audio('https://knede4.github.io/izibridhi.mp3');
+                                window._herbStallAudio.loop = true;
+                                window._herbStallAudio.crossOrigin = 'anonymous';
+                            }
+                            window._herbStallAudio.volume = Math.max(0, Math.min(0.40, 0.40 * (1 - closestDist / 28)));
+                            if (window._herbStallAudio.paused && !window._herbStallAudioBlocked) {
+                                window._herbStallAudio.play().catch(() => { window._herbStallAudioBlocked = true; });
+                            }
+                        } else if (window._herbStallAudio && !window._herbStallAudio.paused) {
+                            window._herbStallAudio.volume = 0;
+                            window._herbStallAudio.pause();
+                        }
+                        const dWrap = document.getElementById('dealer-prompt-wrap');
+                        if (dWrap) {
+                            if (nearStall && !ctx.carriedEntity) {
+                                const goldN = typeof ctx.countInventoryItem === 'function' ? ctx.countInventoryItem('gold_ore') : 0;
+                                const dTxt = document.getElementById('dealer-prompt-text');
+                                if (dTxt) {
+                                    dTxt.textContent = goldN >= 5
+                                        ? `🧔 Мужик: Накопил? (${goldN}/5 руды) — купи 1 порошок!`
+                                        : `🧔 Мужик у ларька (Золотой руды: ${goldN}/5)`;
+                                }
+                                dWrap.classList.remove('hidden');
+                            } else {
+                                dWrap.classList.add('hidden');
                             }
                         }
                     }

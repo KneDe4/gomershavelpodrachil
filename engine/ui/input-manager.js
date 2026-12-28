@@ -425,7 +425,13 @@ export class InputManager {
                     }
 
                     if (e.code === kb('camera', 'KeyV') || e.code === 'F5') { e.preventDefault(); ctx.cycleCameraMode(); }
-                    if (e.code === kb('carry', 'KeyF')) ctx.toggleCarryEntity();
+                    if (e.code === kb('carry', 'KeyF')) {
+                        if (!ctx.carriedEntity && typeof ctx.getNearbyHerbStall === 'function' && ctx.getNearbyHerbStall()) {
+                            window.talkToHerbDealer?.();
+                        } else {
+                            ctx.toggleCarryEntity();
+                        }
+                    }
                     if (e.code === kb('pointerLock', 'KeyL')) {
                         if (ctx.isPointerLocked()) ctx.exitPointerLockSafe();
                         else ctx.tryRequestPointerLock();
@@ -433,7 +439,13 @@ export class InputManager {
                     if (e.code === kb('flipHeld', 'KeyR')) ctx.toggleHeldFlip180();
                     if (e.code === kb('strokeArm', 'KeyU')) ctx.toggleStrokeArmMode();
                     if (e.code === kb('shakeFb', 'KeyG')) ctx.setShakeMode('fb');
-                    if (e.code === kb('shakeUd', 'KeyH')) ctx.setShakeMode('ud');
+                    if (e.code === kb('shakeUd', 'KeyH')) {
+                        if (!ctx.carriedEntity && typeof ctx.getNearbyHerbStall === 'function' && ctx.getNearbyHerbStall()) {
+                            window.buyFromHerbDealer?.();
+                        } else {
+                            ctx.setShakeMode('ud');
+                        }
+                    }
                     if (e.code === kb('editor', 'KeyB')) {
                         ctx.exitPointerLockSafe();
                         if (ctx.isEditorOpen) ctx.closeCharacterEditor();

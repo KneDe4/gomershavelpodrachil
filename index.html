@@ -46,53 +46,64 @@
         @keyframes potion-camera-drift { 0%,100% { transform:rotate(0) } 25% { transform:rotate(.42deg) } 75% { transform:rotate(-.42deg) } }
         #debug-console header { min-height:42px; padding:0 12px; border-bottom:1px solid #27272a; background:#111214; font:12px Inter,sans-serif; }
         .mc-btn {
-            background: linear-gradient(180deg, rgba(30, 41, 59, 0.78) 0%, rgba(15, 23, 42, 0.88) 100%);
-            border: 1.5px solid rgba(255, 255, 255, 0.24);
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-            color: #f8fafc;
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
-            transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+            background: linear-gradient(180deg, rgba(24, 29, 39, 0.86) 0%, rgba(14, 18, 26, 0.92) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            color: #eef2f7;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             cursor: pointer;
         }
+        .mc-btn:hover {
+            border-color: rgba(255, 255, 255, 0.28);
+            background: linear-gradient(180deg, rgba(34, 41, 55, 0.92) 0%, rgba(20, 25, 35, 0.96) 100%);
+        }
         .mc-btn:active, .mc-btn.pressed {
-            transform: scale(0.93);
-            border-color: rgba(255, 255, 255, 0.72);
-            filter: brightness(1.18);
+            transform: scale(0.95);
+            border-color: rgba(255, 255, 255, 0.45);
+            filter: brightness(1.1);
         }
         .hotbar-slot {
-            background: rgba(15, 23, 42, 0.78);
-            border: 1.5px solid rgba(148, 163, 184, 0.42);
-            transition: transform 0.1s ease, border-color 0.1s ease;
+            background: rgba(16, 20, 28, 0.82);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+        }
+        .hotbar-slot:hover {
+            border-color: rgba(255, 255, 255, 0.32);
         }
         .hotbar-slot.active {
-            border-color: #facc15;
-            background: rgba(30, 41, 59, 0.94);
-            transform: translateY(-2px) scale(1.06);
-            box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+            border-color: #fbbf24;
+            background: rgba(28, 34, 46, 0.96);
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 4px 12px rgba(251, 191, 36, 0.25);
         }
         .mc-slider {
             -webkit-appearance: none;
             appearance: none;
             width: 100%;
-            height: 8px;
+            height: 6px;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.16);
             outline: none;
         }
         .mc-slider::-webkit-slider-thumb {
             -webkit-appearance: none;
             appearance: none;
-            width: 20px;
-            height: 20px;
+            width: 16px;
+            height: 16px;
             border-radius: 50%;
-            background: #f472b6;
-            border: 2px solid #ffffff;
+            background: #f8fafc;
+            border: 2px solid #f472b6;
             cursor: pointer;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            transition: transform 0.1s ease;
+        }
+        .mc-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
         }
         .custom-scroll::-webkit-scrollbar {
             width: 5px;
@@ -451,42 +462,42 @@
     <!-- КОМПАКТНАЯ ВЕРХНЯЯ ПАНЕЛЬ HUD -->
     <div id="hud-top" class="fixed top-2 left-2 right-2 z-20 flex items-center justify-between gap-1.5 pointer-events-none">
         <div class="flex items-center gap-1 pointer-events-auto">
-            <div class="px-2 py-1 rounded-lg bg-slate-950/72 backdrop-blur-sm border border-white/15 text-white text-[10px] sm:text-xs font-mono flex items-center gap-1.5">
+            <div class="px-2.5 py-1 rounded-lg bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-white text-[10px] sm:text-xs font-mono flex items-center gap-1.5 shadow-md">
                 <span id="fps-display" class="text-emerald-400 font-bold">60</span>
-                <span class="text-white/25">|</span>
-                <span id="engine-badge" class="text-sky-300 font-bold">3D</span>
-                <span class="text-white/25 hidden sm:inline">|</span>
-                <span id="coords-display" class="hidden sm:inline">0,4,0</span>
-                <span class="text-white/25">|</span>
+                <span class="text-white/20">|</span>
+                <span id="engine-badge" class="text-sky-300 font-semibold">3D</span>
+                <span class="text-white/20 hidden sm:inline">|</span>
+                <span id="coords-display" class="hidden sm:inline text-slate-300">0,4,0</span>
+                <span class="text-white/20">|</span>
                 <span id="sheep-count-display" class="text-amber-300">👥20</span>
             </div>
         </div>
 
-        <div class="flex items-center flex-wrap justify-end gap-1.5 pointer-events-auto">
-            <button id="btn-pause-menu" onclick="document.getElementById('pause-overlay').style.display='flex';" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" title="Меню / Пауза">⏸ Меню</button>
-            <button id="btn-safe-mode-hud" onclick="if(typeof window.toggleSafeMode==='function')window.toggleSafeMode();" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" title="Сейф-мод">🛡️</button>
-            <button id="btn-chat-toggle" onclick="const c=document.getElementById('chat-box');c.style.display=c.style.display==='none'?'block':'none';" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" title="Чат">💬</button>
-            <button id="btn-mobile-r" ontouchstart="event.stopPropagation();" onclick="event.stopPropagation();if(typeof window.rotateTargetCamera==='function')window.rotateTargetCamera();" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" title="Поворот камеры (R)">📹 R</button>
-            <button id="btn-mobile-t" ontouchstart="event.stopPropagation();" onclick="event.stopPropagation();if(typeof window.interactTargetBlock==='function')window.interactTargetBlock();" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" title="Взаимодействие (T)">T</button>
-            <button id="btn-camera-mode" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e] flex items-center gap-1" title="Камера (V / F5)">
+        <div class="flex items-center flex-wrap justify-end gap-1 pointer-events-auto">
+            <button id="btn-pause-menu" onclick="document.getElementById('pause-overlay').style.display='flex';" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" title="Меню / Пауза">⏸ Меню</button>
+            <button id="btn-safe-mode-hud" onclick="if(typeof window.toggleSafeMode==='function')window.toggleSafeMode();" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" title="Сейф-мод">🛡️</button>
+            <button id="btn-chat-toggle" onclick="const c=document.getElementById('chat-box');c.style.display=c.style.display==='none'?'block':'none';" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" title="Чат">💬</button>
+            <button id="btn-mobile-r" ontouchstart="event.stopPropagation();" onclick="event.stopPropagation();if(typeof window.rotateTargetCamera==='function')window.rotateTargetCamera();" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" title="Поворот камеры (R)">📹 R</button>
+            <button id="btn-mobile-t" ontouchstart="event.stopPropagation();" onclick="event.stopPropagation();if(typeof window.interactTargetBlock==='function')window.interactTargetBlock();" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" title="Взаимодействие (T)">T</button>
+            <button id="btn-camera-mode" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors flex items-center gap-1" title="Камера (V / F5)">
                 <span>🎥</span>
                 <span id="camera-mode-label">1-е лицо</span>
             </button>
-            <button id="perf-stats-toggle" type="button" title="Статистика рендера (F7)" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" style="touch-action:manipulation">📊</button>
-            <button id="debug-console-toggle" type="button" aria-expanded="false" aria-label="Открыть логи" title="Логи" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" style="touch-action:manipulation">☷</button>
-            <button id="btn-fullscreen" onclick="if(!document.fullscreenElement){document.documentElement.requestFullscreen?.().catch(()=>{});}else{document.exitFullscreen?.().catch(()=>{});}" class="px-2.5 h-8 rounded-md text-xs font-semibold bg-[#181b20]/90 border border-[#2a2f38] text-[#e6e8ec] hover:bg-[#22262e]" title="Полный экран">⛶</button>
+            <button id="perf-stats-toggle" type="button" title="Статистика рендера (F7)" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" style="touch-action:manipulation">📊</button>
+            <button id="debug-console-toggle" type="button" aria-expanded="false" aria-label="Открыть логи" title="Логи" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" style="touch-action:manipulation">☷</button>
+            <button id="btn-fullscreen" onclick="if(!document.fullscreenElement){document.documentElement.requestFullscreen?.().catch(()=>{});}else{document.exitFullscreen?.().catch(()=>{});}" class="px-2.5 h-8 rounded-lg text-xs font-semibold bg-[#10141c]/82 backdrop-blur-md border border-white/12 text-slate-100 hover:bg-[#1c222e] hover:border-white/25 transition-colors" title="Полный экран">⛶</button>
         </div>
     </div>
 
     <!-- КОМПАКТНАЯ ПОДСКАЗКА КЛАВИШ ДЛЯ ПК -->
-    <div id="pc-controls-hint" class="hidden fixed bottom-14 left-3 z-20 pointer-events-none">
-        <div class="px-2.5 py-1.5 rounded-xl bg-slate-950/72 backdrop-blur-sm border border-white/15 text-[10px] text-slate-200 leading-relaxed shadow-lg space-y-0.5">
-            <div class="font-bold text-amber-300 flex items-center gap-2">
-                <span>🖥️ Управление ПК:</span>
-                <span id="pointer-lock-status" class="px-1.5 py-0.2 rounded bg-slate-800 border border-white/20 text-[9px] text-sky-300">🔓 Мышь свободна (клик / L)</span>
+    <div id="pc-controls-hint" class="hidden fixed bottom-14 left-3 z-20 pointer-events-none opacity-80">
+        <div class="px-2.5 py-1.5 rounded-xl bg-[#10141c]/78 backdrop-blur-md border border-white/10 text-[10px] text-slate-300 leading-relaxed shadow-lg space-y-0.5">
+            <div class="font-semibold text-slate-100 flex items-center gap-2">
+                <span>Управление</span>
+                <span id="pointer-lock-status" class="px-1.5 py-0.2 rounded bg-white/8 border border-white/12 text-[9px] text-sky-300">🔓 Мышь свободна (клик / L)</span>
             </div>
-            <div><span class="text-white font-mono">WASD</span> Ходьба · <span class="text-white font-mono">Space</span> Прыжок · <span class="text-white font-mono">ЛКМ/ПКМ</span> Ломать/Ставить · <span class="text-white font-mono">1-7/Колесо</span> Слоты</div>
-            <div><span class="text-pink-300 font-mono">F</span> Взять · <span class="text-fuchsia-300 font-mono">G/H</span> Тряска · <span class="text-lime-300 font-mono">Z/X/C</span> Ритм · <span class="text-pink-300 font-mono">U</span> Гладить · <span class="text-sky-300 font-mono">R</span> 180° · <span class="text-amber-200 font-mono">V</span> Камера · <span class="text-pink-200 font-mono">K</span> Девочки · <span class="text-emerald-300 font-mono">E</span> Инв · <span class="text-purple-300 font-mono">B</span> Скин · <span class="text-slate-300 font-mono">O</span> Настройки</div>
+            <div><span class="text-white font-mono">WASD</span> Ходьба · <span class="text-white font-mono">Space</span> Прыжок · <span class="text-white font-mono">ЛКМ/ПКМ</span> Ломать/Ставить · <span class="text-white font-mono">1-7</span> Слоты</div>
+            <div><span class="text-white font-mono">F</span> Взять · <span class="text-white font-mono">G/H</span> Тряска · <span class="text-white font-mono">Z/X/C</span> Ритм · <span class="text-white font-mono">R</span> 180° · <span class="text-white font-mono">V</span> Камера · <span class="text-white font-mono">E</span> Инв · <span class="text-white font-mono">B</span> Скин · <span class="text-white font-mono">O</span> Настройки</div>
         </div>
     </div>
 
@@ -518,51 +529,51 @@
 
         <!-- Сетка действий -->
         <div id="touch-action-grid" class="grid grid-cols-2 gap-1">
-            <button id="btn-grab-sheep" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-pink-400/70 bg-pink-950/75" title="Взять / Отпустить (F)">
+            <button id="btn-grab-sheep" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1 !border-pink-400/50" title="Взять / Отпустить (F)">
                 <span id="grab-sheep-icon" class="text-xs leading-none">🤲</span>
                 <span id="grab-sheep-label">Взять</span>
             </button>
-            <button id="btn-rotate-held" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-sky-400/60" title="Развернуть на 180° (R)">
+            <button id="btn-rotate-held" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Развернуть на 180° (R)">
                 <span class="text-xs leading-none">🔄</span>
                 <span id="rotate-held-label">180°</span>
             </button>
-            <button id="btn-shake-fb" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-fuchsia-400/60" title="Тряска вперёд-назад (G)">
+            <button id="btn-shake-fb" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Тряска вперёд-назад (G)">
                 <span class="text-xs leading-none">📳</span>
                 <span id="shake-fb-label">Вперёд</span>
             </button>
-            <button id="btn-shake-ud" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-violet-400/60" title="Тряска вверх-вниз (H)">
+            <button id="btn-shake-ud" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Тряска вверх-вниз (H)">
                 <span class="text-xs leading-none">↕️</span>
                 <span id="shake-ud-label">Вверх</span>
             </button>
-            <button id="btn-shake-ud2" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-rose-400/60" title="Тряска вверх-вниз 2 (J)">
+            <button id="btn-shake-ud2" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Тряска вверх-вниз 2 (J)">
                 <span class="text-xs leading-none">⬇️</span>
                 <span id="shake-ud2-label">Вверх 2</span>
             </button>
-            <button id="btn-shake-rak" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-fuchsia-400/60" title="Анимация рАК (])">
+            <button id="btn-shake-rak" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Анимация рАК (])">
                 <span class="text-xs leading-none">🐾</span>
                 <span id="shake-rak-label">рАК</span>
             </button>
-            <button id="btn-pat-k" onclick="event.stopPropagation();if(typeof window.triggerPat==='function')window.triggerPat();" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-amber-400/60" title="Шлепок (N)">
+            <button id="btn-pat-k" onclick="event.stopPropagation();if(typeof window.triggerPat==='function')window.triggerPat();" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Шлепок (N)">
                 <span class="text-xs leading-none">👋</span>
                 <span>N</span>
             </button>
-            <button id="btn-stroke-arm" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-pink-400/70" title="Гладить 3-ю руку правой рукой (U)">
+            <button id="btn-stroke-arm" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Гладить 3-ю руку правой рукой (U)">
                 <span class="text-xs leading-none">🫳</span>
                 <span id="stroke-arm-label">Гладить</span>
             </button>
-            <button id="btn-touch-emotes" ontouchstart="event.stopPropagation();" onclick="event.stopPropagation();var m=document.getElementById('emote-wheel-modal');if(m)m.classList.toggle('hidden');" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-amber-400/70" title="Эмоции / Танцы (Q)">
+            <button id="btn-touch-emotes" ontouchstart="event.stopPropagation();" onclick="event.stopPropagation();var m=document.getElementById('emote-wheel-modal');if(m)m.classList.toggle('hidden');" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Эмоции / Танцы (Q)">
                 <span class="text-xs leading-none">💃</span>
                 <span>Эмоции</span>
             </button>
-            <button id="btn-break" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-rose-400/60" title="Ломать (ЛКМ)">
+            <button id="btn-break" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Ломать (ЛКМ)">
                 <span class="text-xs leading-none">⛏️</span>
                 <span>Ломать</span>
             </button>
-            <button id="btn-place" class="mc-btn px-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-emerald-400/60" title="Ставить (ПКМ)">
+            <button id="btn-place" class="mc-btn px-2 h-9 rounded-xl font-semibold text-[11px] gap-1" title="Ставить (ПКМ)">
                 <span class="text-xs leading-none">🧱</span>
                 <span>Ставить</span>
             </button>
-            <button id="btn-jump" class="mc-btn col-span-2 h-9 rounded-xl font-bold text-[11px] gap-1 border-amber-400/60" title="Прыжок (Space)">
+            <button id="btn-jump" class="mc-btn col-span-2 h-9 rounded-xl font-semibold text-[11px] gap-1 !border-white/25" title="Прыжок (Space)">
                 <span class="text-xs leading-none">⬆️</span>
                 <span>Прыжок</span>
             </button>
@@ -570,9 +581,9 @@
     </div>
 
     <!-- КОМПАКТНЫЙ НИЖНИЙ ХОТБАР -->
-    <div id="hud-bottom" class="fixed bottom-1.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-1.5 py-1 rounded-xl bg-slate-950/80 backdrop-blur-sm border border-white/20 shadow-xl">
+    <div id="hud-bottom" class="fixed bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1 px-1.5 py-1 rounded-xl bg-[#10141c]/85 backdrop-blur-md border border-white/14 shadow-2xl">
         <div id="hotbar-slots" class="flex items-center gap-1"></div>
-        <button id="btn-open-inv" class="mc-btn w-9 h-9 rounded-lg font-extrabold text-xs border-amber-400/60" title="Инвентарь (E)">
+        <button id="btn-open-inv" class="mc-btn w-9 h-9 rounded-lg font-semibold text-xs" title="Инвентарь (E)">
             •••
         </button>
     </div>
@@ -672,13 +683,83 @@
         </div>
     </div>
     <div id="active-effects-hud" class="hidden fixed top-14 right-3 z-30 flex flex-col gap-1.5 pointer-events-none"></div>
+    <div id="dealer-prompt-wrap" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-30 bg-[#10141c]/92 backdrop-blur-md border border-amber-400/45 rounded-xl px-3 py-2 text-white shadow-2xl flex flex-col items-center gap-1.5 max-w-[92vw]">
+        <div id="dealer-prompt-text" class="text-[11px] font-semibold text-amber-200 text-center">🧔 Торговец у ларька</div>
+        <div class="flex items-center gap-1.5">
+            <button id="btn-dealer-talk" type="button" onclick="event.stopPropagation();window.talkToHerbDealer?.();" class="mc-btn px-2.5 h-8 rounded-lg text-[11px] font-semibold">💬 Поговорить [F]</button>
+            <button id="btn-dealer-buy" type="button" onclick="event.stopPropagation();window.buyFromHerbDealer?.();" class="mc-btn px-2.5 h-8 rounded-lg text-[11px] font-semibold !border-amber-400/60 text-amber-200">🪙 Купить за 5 руды [H]</button>
+        </div>
+    </div>
+    <div id="inv-item-actions" class="hidden fixed z-[95] min-w-[148px] rounded-xl bg-[#10141c]/95 backdrop-blur-md border border-white/20 p-1.5 shadow-2xl flex flex-col gap-1"></div>
 
-    <div id="brew-modal" class="hidden fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-slate-900/95 border border-white/15 rounded-xl w-full max-w-sm p-4 text-white shadow-2xl">
-            <div class="flex items-center justify-between mb-3"><h3 class="text-sm font-bold">⚗️ Варочная стойка</h3><button id="btn-close-brew" class="mc-btn w-8 h-8 rounded-lg text-sm">✕</button></div>
-            <p class="text-xs text-slate-300 mb-3">Положи особую траву в слот ингредиента.</p>
-            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mb-4"><button id="brew-herb-slot" class="mc-btn min-h-20 rounded-lg p-2 flex flex-col items-center justify-center gap-1 text-xs"></button><span class="text-slate-400">→</span><div class="min-h-20 rounded-lg border border-white/10 bg-black/20 flex flex-col items-center justify-center gap-1 text-xs"><span>⬜</span><span>Порошок</span></div></div>
-            <button id="btn-brew" class="mc-btn w-full h-9 rounded-lg text-xs font-bold">Сварить</button>
+    <div id="brew-modal" class="hidden fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-[#12161f]/95 border border-white/15 rounded-2xl w-full max-w-md p-4 text-white shadow-2xl flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold flex items-center gap-1.5">⚗️ Варочная стойка</h3>
+                <button id="btn-close-brew" class="mc-btn w-8 h-8 rounded-lg text-sm">✕</button>
+            </div>
+            <p class="text-[11px] text-slate-300">Перетащи или нажми на <span class="text-lime-300 font-semibold">Молотую траву</span> в инвентаре ниже, чтобы сварить порошок.</p>
+
+            <!-- Слот ингредиента, прогресс и выход -->
+            <div class="grid grid-cols-[1fr_92px_1fr] items-center gap-2.5 bg-black/30 border border-white/10 rounded-xl p-3">
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[10px] text-slate-400">Ингредиент</span>
+                    <button id="brew-herb-slot" type="button" class="hotbar-slot w-16 h-16 rounded-xl flex flex-col items-center justify-center relative cursor-pointer"></button>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span id="brew-status-text" class="text-[10px] text-slate-400 font-mono">0%</span>
+                    <div class="w-full h-2.5 rounded-full bg-slate-800 border border-white/10 overflow-hidden">
+                        <div id="brew-progress-fill" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 transition-[width] duration-75" style="width: 0%"></div>
+                    </div>
+                    <span class="text-[10px] text-slate-400">⏳ 10с</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[10px] text-slate-400">Результат</span>
+                    <button id="brew-output-slot" type="button" draggable="true" class="hotbar-slot w-16 h-16 rounded-xl flex flex-col items-center justify-center relative cursor-pointer"></button>
+                </div>
+            </div>
+
+            <!-- Инвентарь игрока прямо в варочной стойке -->
+            <div class="pt-1 border-t border-white/10">
+                <div class="text-[10px] text-slate-400 mb-1.5 flex justify-between">
+                    <span>Инвентарь (перетащи или нажми)</span>
+                    <span>Зажми предмет — действия</span>
+                </div>
+                <div id="brew-inv-grid" class="grid grid-cols-9 gap-1 max-h-44 overflow-y-auto custom-scroll"></div>
+            </div>
+        </div>
+    </div>
+    <div id="grinder-modal" class="hidden fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-[#12161f]/95 border border-white/15 rounded-2xl w-full max-w-md p-4 text-white shadow-2xl flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold flex items-center gap-1.5">⚙️ Мельница (помол травы)</h3>
+                <button id="btn-close-grinder" class="mc-btn w-8 h-8 rounded-lg text-sm">✕</button>
+            </div>
+            <p class="text-[11px] text-slate-300">Перетащи или нажми на <span class="text-emerald-300 font-semibold">Лунную траву</span>, чтобы перемолоть её перед варкой.</p>
+            <div class="grid grid-cols-[1fr_92px_1fr] items-center gap-2.5 bg-black/30 border border-white/10 rounded-xl p-3">
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[10px] text-slate-400">Трава</span>
+                    <button id="grinder-input-slot" type="button" class="hotbar-slot w-16 h-16 rounded-xl flex flex-col items-center justify-center relative cursor-pointer"></button>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span id="grinder-status-text" class="text-[10px] text-slate-400 font-mono">0%</span>
+                    <div class="w-full h-2.5 rounded-full bg-slate-800 border border-white/10 overflow-hidden">
+                        <div id="grinder-progress-fill" class="h-full bg-gradient-to-r from-amber-400 to-lime-400 transition-[width] duration-75" style="width: 0%"></div>
+                    </div>
+                    <span class="text-[10px] text-slate-400">⚙️ 4с</span>
+                </div>
+                <div class="flex flex-col items-center gap-1">
+                    <span class="text-[10px] text-slate-400">Молотая трава</span>
+                    <button id="grinder-output-slot" type="button" draggable="true" class="hotbar-slot w-16 h-16 rounded-xl flex flex-col items-center justify-center relative cursor-pointer"></button>
+                </div>
+            </div>
+            <div class="pt-1 border-t border-white/10">
+                <div class="text-[10px] text-slate-400 mb-1.5 flex justify-between">
+                    <span>Инвентарь (перетащи или нажми)</span>
+                    <span>Зажми предмет — действия</span>
+                </div>
+                <div id="grinder-inv-grid" class="grid grid-cols-9 gap-1 max-h-44 overflow-y-auto custom-scroll"></div>
+            </div>
         </div>
     </div>
     <div id="potion-overlay" class="hidden fixed inset-0 z-[25] pointer-events-none overflow-hidden" aria-hidden="true"><div class="potion-wash"></div><div class="potion-floater potion-floater-a">●</div><div class="potion-floater potion-floater-b">✦</div><div class="potion-floater potion-floater-c">◌</div><div class="potion-floater potion-floater-d">◇</div><div class="potion-floater potion-floater-e">✧</div><div class="potion-floater potion-floater-f">○</div></div>

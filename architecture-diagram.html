@@ -1,0 +1,2325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>pilaksasa-game — Подробная интерактивная архитектура</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, "Courier New", monospace;
+
+      --bg-canvas: #ece9fb;
+      --bg-gradient: radial-gradient(circle at 18% 18%, #f4f1ff 0%, #ece9fb 48%, #e3dff7 100%);
+      --surface: #ffffff;
+      --surface-soft: #f6f4ff;
+      --surface-elevated: rgba(255, 255, 255, 0.92);
+
+      --text-primary: #1f1b38;
+      --text-secondary: #5e587a;
+      --text-muted: #847ea3;
+
+      --border-subtle: rgba(110, 98, 168, 0.16);
+      --border-strong: rgba(110, 98, 168, 0.34);
+
+      --accent: #6355e8;
+      --accent-soft: rgba(99, 85, 232, 0.12);
+      --edge-color: #79719b;
+      --edge-active: #5746e6;
+
+      --shadow-card: 0 6px 20px rgba(45, 36, 98, 0.08), 0 1px 4px rgba(45, 36, 98, 0.05);
+      --shadow-card-hover: 0 14px 30px rgba(87, 70, 230, 0.18), 0 4px 10px rgba(45, 36, 98, 0.08);
+      --shadow-panel: -10px 0 36px rgba(34, 26, 77, 0.12);
+      --shadow-toolbar: 0 8px 24px rgba(42, 34, 92, 0.1);
+
+      --group-blue-bg: rgba(206, 227, 255, 0.45);
+      --group-blue-border: rgba(105, 155, 232, 0.42);
+      --group-blue-text: #3c68a8;
+
+      --group-orange-bg: rgba(255, 226, 201, 0.48);
+      --group-orange-border: rgba(232, 156, 96, 0.42);
+      --group-orange-text: #a85f28;
+
+      --group-pink-bg: rgba(255, 214, 232, 0.48);
+      --group-pink-border: rgba(224, 122, 166, 0.42);
+      --group-pink-text: #a33f6e;
+
+      --group-green-bg: rgba(204, 244, 226, 0.48);
+      --group-green-border: rgba(94, 188, 146, 0.42);
+      --group-green-text: #2a7b58;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background: var(--bg-canvas);
+      background-image: var(--bg-gradient);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      overflow: hidden;
+    }
+
+    .viewport {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+      background-image: radial-gradient(rgba(116, 105, 175, 0.16) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .viewport.is-panning { cursor: grabbing; }
+
+    .world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2160px;
+      height: 1260px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    /* Groups */
+    .group-box {
+      position: absolute;
+      border-radius: 18px;
+      border: 1.5px solid transparent;
+      backdrop-filter: blur(4px);
+    }
+    .group-box.color-blue { background: var(--group-blue-bg); border-color: var(--group-blue-border); }
+    .group-box.color-blue .group-title { color: var(--group-blue-text); }
+    .group-box.color-orange { background: var(--group-orange-bg); border-color: var(--group-orange-border); }
+    .group-box.color-orange .group-title { color: var(--group-orange-text); }
+    .group-box.color-pink { background: var(--group-pink-bg); border-color: var(--group-pink-border); }
+    .group-box.color-pink .group-title { color: var(--group-pink-text); }
+    .group-box.color-green { background: var(--group-green-bg); border-color: var(--group-green-border); }
+    .group-box.color-green .group-title { color: var(--group-green-text); }
+
+    .group-title {
+      position: absolute;
+      top: 14px;
+      left: 18px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    /* SVG Edges */
+    .edges-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2160px;
+      height: 1260px;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 2;
+    }
+    .edge-group { transition: opacity 0.22s ease; }
+    .edge-path {
+      fill: none;
+      stroke: var(--edge-color);
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease;
+    }
+    .edge-path.is-dashed { stroke-dasharray: 6 5; }
+    .edge-group.is-dimmed { opacity: 0.16; }
+    .edge-group.is-highlighted .edge-path { stroke: var(--edge-active); stroke-width: 2.5; }
+    .edge-group.is-highlighted .edge-label-bg { stroke: rgba(87, 70, 230, 0.45); fill: #ffffff; }
+    .edge-group.is-highlighted .edge-label-text { fill: var(--edge-active); font-weight: 600; }
+
+    .edge-label-bg {
+      fill: rgba(255, 255, 255, 0.92);
+      stroke: rgba(121, 113, 155, 0.22);
+      stroke-width: 1;
+      rx: 6;
+      ry: 6;
+      transition: stroke 0.2s ease, fill 0.2s ease;
+    }
+    .edge-label-text {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      fill: var(--text-secondary);
+      text-anchor: middle;
+      dominant-baseline: central;
+      letter-spacing: -0.01em;
+    }
+
+    /* Module Cards */
+    .cards-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2160px;
+      height: 1260px;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .module-card {
+      position: absolute;
+      pointer-events: auto;
+      background: linear-gradient(180deg, #ffffff 0%, #f7f5ff 100%);
+      border: 1.5px solid rgba(114, 102, 178, 0.2);
+      border-radius: 14px;
+      box-shadow: var(--shadow-card);
+      padding: 12px 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition:
+        transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 0.2s ease,
+        border-color 0.2s ease,
+        opacity 0.22s ease,
+        background 0.2s ease;
+    }
+    .module-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(99, 85, 232, 0.55);
+      box-shadow: var(--shadow-card-hover);
+    }
+    .module-card.is-selected {
+      border-color: var(--accent);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(99, 85, 232, 0.18), var(--shadow-card-hover);
+    }
+    .module-card.is-connected {
+      border-color: rgba(99, 85, 232, 0.5);
+      box-shadow: 0 8px 22px rgba(99, 85, 232, 0.16);
+    }
+    .module-card.is-dimmed { opacity: 0.3; }
+    .module-card.is-search-match {
+      border-color: #d97706;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25), var(--shadow-card-hover);
+    }
+    .module-card.kind-pill {
+      border-radius: 999px;
+      align-items: center;
+      text-align: center;
+      padding: 10px 20px;
+      background: linear-gradient(180deg, #ffffff 0%, #f1edff 100%);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text-primary);
+      padding-right: 22px;
+    }
+    .module-card.kind-pill .card-title { padding-right: 0; }
+
+    .card-subtitle {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-badge {
+      position: absolute;
+      top: 9px;
+      right: 10px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-muted);
+      background: rgba(99, 85, 232, 0.08);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    /* Top-left bar */
+    .top-left-bar {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 14px;
+      background: var(--surface-elevated);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-toolbar);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(99, 85, 232, 0.2);
+    }
+    .search-box {
+      display: flex;
+      align-items: center;
+      height: 38px;
+      background: var(--surface-elevated);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-toolbar);
+      padding: 0 10px 0 12px;
+      gap: 8px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .search-box:focus-within {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(99, 85, 232, 0.14), var(--shadow-toolbar);
+    }
+    .search-icon { color: var(--text-muted); flex-shrink: 0; }
+    .search-input {
+      border: none;
+      outline: none;
+      background: transparent;
+      width: 230px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+    .search-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 999px;
+      display: none;
+    }
+    .search-count.is-visible { display: inline-block; }
+    .search-clear {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 6px;
+      display: none;
+    }
+    .search-clear.is-visible { display: inline-flex; align-items: center; justify-content: center; }
+    .search-clear:hover { background: rgba(99, 85, 232, 0.1); color: var(--text-primary); }
+
+    /* Top-right zoom toolbar */
+    .zoom-toolbar {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 38px;
+      padding: 4px;
+      background: var(--surface-elevated);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      box-shadow: var(--shadow-toolbar);
+      transition: right 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .app.panel-open .zoom-toolbar { right: 536px; }
+
+    .tb-btn {
+      height: 28px;
+      min-width: 28px;
+      padding: 0 9px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .tb-btn:hover { background: var(--accent-soft); color: var(--accent); }
+    .tb-sep { width: 1px; height: 18px; background: var(--border-subtle); margin: 0 2px; }
+    .tb-zoom-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 46px;
+      text-align: center;
+    }
+
+    .hint-pill {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      z-index: 15;
+      padding: 7px 12px;
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    /* Side Inspector Panel */
+    .side-panel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 520px;
+      height: 100%;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.97);
+      backdrop-filter: blur(18px);
+      border-left: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-panel);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .app.panel-open .side-panel { transform: translateX(0); }
+
+    .panel-header {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(180deg, #faf9ff 0%, #ffffff 100%);
+    }
+    .panel-title-wrap { min-width: 0; flex: 1; }
+    .panel-group-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .panel-title { font-size: 16px; font-weight: 700; color: var(--text-primary); line-height: 1.3; }
+    .panel-subtitle {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+      word-break: break-all;
+    }
+    .panel-collapse-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: #ffffff;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .panel-collapse-btn:hover { background: var(--accent-soft); color: var(--accent); }
+
+    /* Module details breakdown */
+    .panel-details {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: #ffffff;
+      max-height: 235px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-desc {
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--text-primary);
+    }
+    .panel-list-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .resp-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .resp-list li {
+      position: relative;
+      padding-left: 14px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+    .resp-list li::before {
+      content: "•";
+      position: absolute;
+      left: 3px;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .conn-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .conn-chip {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 3px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-soft);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .conn-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: #ffffff;
+    }
+
+    /* File Tabs */
+    .files-section {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: #faf9ff;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .files-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .files-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .file-tab {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: #ffffff;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-tab:hover { border-color: rgba(99, 85, 232, 0.4); color: var(--text-primary); }
+    .file-tab.is-active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+
+    /* Code Viewer */
+    .code-toolbar {
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #ffffff;
+    }
+    .code-filepath {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .copy-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--surface-soft);
+      color: var(--text-primary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .copy-btn:hover { background: var(--accent-soft); border-color: rgba(99, 85, 232, 0.35); color: var(--accent); }
+    .copy-btn.is-copied { background: #e3f9ee; border-color: #6cc99c; color: #1c7c54; }
+
+    .code-scroll {
+      flex: 1;
+      overflow: auto;
+      background: #fbfaff;
+      padding: 10px 0;
+    }
+    .code-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.55;
+      font-variant-ligatures: none;
+      tab-size: 2;
+    }
+    .code-line-num {
+      width: 42px;
+      min-width: 42px;
+      padding: 0 10px 0 8px;
+      text-align: right;
+      color: #a59ec4;
+      user-select: none;
+      vertical-align: top;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+    }
+    .code-line-text {
+      padding: 0 16px 0 4px;
+      white-space: pre;
+      tab-size: 2;
+      font-family: var(--font-mono);
+      font-variant-ligatures: none;
+      color: #262142;
+    }
+
+    .tok-comment { color: #8c85ab; font-style: italic; }
+    .tok-string { color: #198754; }
+    .tok-keyword { color: #6d28d9; font-weight: 600; }
+    .tok-type { color: #0b6bcb; }
+    .tok-number { color: #c2410c; }
+    .tok-ann { color: #b45309; }
+
+    @media (max-width: 960px) {
+      .side-panel { width: 100%; max-width: 100%; }
+      .app.panel-open .zoom-toolbar { right: 16px; opacity: 0; pointer-events: none; }
+      .search-input { width: 145px; }
+      .brand-pill span { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="top-left-bar">
+      <div class="brand-pill" title="Подробная архитектура pilaksasa-game">
+        <div class="brand-dot"></div>
+        <span>pilaksasa-game · 25 модулей</span>
+      </div>
+      <div class="search-box">
+        <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="searchInput" class="search-input" type="text" placeholder="Поиск модуля, файла или кода..." autocomplete="off" />
+        <span id="searchCount" class="search-count">0</span>
+        <button id="searchClear" class="search-clear" title="Очистить поиск">&times;</button>
+      </div>
+    </div>
+
+    <div class="zoom-toolbar" id="zoomToolbar">
+      <button class="tb-btn" id="btnZoomOut" title="Уменьшить">−</button>
+      <span class="tb-zoom-val" id="zoomValue">100%</span>
+      <button class="tb-btn" id="btnZoomIn" title="Увеличить">+</button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" id="btnFit" title="Вписать в экран">Fit</button>
+      <button class="tb-btn" id="btnReset" title="Сбросить на 100%">100%</button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" id="btnFullscreen" title="Полноэкранный режим">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+      </button>
+    </div>
+
+    <div class="viewport" id="viewport">
+      <div class="world" id="world">
+        <div id="groupsLayer"></div>
+        <svg class="edges-layer" id="edgesLayer" viewBox="0 0 2160 1260">
+          <defs>
+            <marker id="arrow-default" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#79719b"></path>
+            </marker>
+            <marker id="arrow-active" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#5746e6"></path>
+            </marker>
+          </defs>
+          <g id="edgesGroup"></g>
+        </svg>
+        <div class="cards-layer" id="cardsLayer"></div>
+      </div>
+    </div>
+
+    <div class="hint-pill">Колесо: зум · Перетаскивание: панорама · Клик по карточке: подробный разбор и код</div>
+
+    <aside class="side-panel" id="sidePanel" aria-hidden="true">
+      <div class="panel-header">
+        <div class="panel-title-wrap">
+          <span class="panel-group-tag" id="panelGroupTag">GROUP</span>
+          <h2 class="panel-title" id="panelTitle">Module Title</h2>
+          <div class="panel-subtitle" id="panelSubtitle">path/to/module</div>
+        </div>
+        <button class="panel-collapse-btn" id="btnClosePanel" title="Свернуть панель">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+        </button>
+      </div>
+
+      <div class="panel-details">
+        <p class="panel-desc" id="panelDesc"></p>
+        <div>
+          <div class="panel-list-title">Что делает модуль</div>
+          <ul class="resp-list" id="panelRespList"></ul>
+        </div>
+        <div id="panelConnWrap">
+          <div class="panel-list-title">Связи с другими модулями</div>
+          <div class="conn-chips" id="panelConnChips"></div>
+        </div>
+      </div>
+
+      <div class="files-section">
+        <div class="files-label">Файлы модуля</div>
+        <div class="files-list" id="panelFilesList"></div>
+      </div>
+
+      <div class="code-toolbar">
+        <span class="code-filepath" id="panelFilePath">select a file</span>
+        <button class="copy-btn" id="btnCopyCode">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+          <span>Копировать</span>
+        </button>
+      </div>
+
+      <div class="code-scroll">
+        <table class="code-table" id="codeTable"></table>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. ПОДРОБНАЯ АРХИТЕКТУРА ПРОЕКТА pilaksasa-game (25 модулей, 6 групп)
+    // =========================================================================
+    const DIAGRAM = {
+      groups: [
+        {
+          id: "entry_ui",
+          title: "1. ENTRY, UI & EDITOR",
+          color: "blue",
+          x: 40, y: 40, w: 620, h: 520,
+          boxes: [
+            {
+              id: "player",
+              title: "Player / Browser",
+              subtitle: "index.html / intro.html",
+              kind: "pill",
+              x: 230, y: 84, w: 240, h: 48,
+              description: "Точка входа пользователя в браузере. Загружает Three.js / PlayCanvas, HUD-оверлей (FPS, координаты, статус мультиплеера) и запускает ES-модуль движка.",
+              responsibilities: [
+                "index.html — основной вход с вступительной заставкой",
+                "intro.html / index-no-intro.html — быстрый вход без интро",
+                "Инициализация DOM-контейнеров для HUD, чата и канваса"
+              ],
+              files: [
+                {
+                  path: "index.html",
+                  content: `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pilaksasa 3D — Voxel & Anime Sandbox</title>
+</head>
+<body>
+  <div id="hud-overlay">
+    <div id="fps-display">FPS: --</div>
+    <div id="coords-display">XYZ: 0, 0, 0</div>
+    <div id="mp-status">Offline</div>
+  </div>
+  <script type="module">
+    import { initializeGameEngine } from './engine/index.js';
+    initializeGameEngine();
+  <\/script>
+</body>
+</html>`
+                },
+                {
+                  path: "intro.html",
+                  content: `<!-- Вступительная сцена перед загрузкой 3D-мира -->
+<div class="intro-screen">
+  <button id="enter-world-btn" onclick="location.href='index-no-intro.html'">
+    Войти в мир Pilaksasa
+  </button>
+</div>`
+                }
+              ]
+            },
+            {
+              id: "input_mgr",
+              title: "Input & Pointer Lock",
+              subtitle: "engine/ui/input-manager.js",
+              x: 68, y: 185, w: 255, h: 76,
+              description: "Единый менеджер ввода для ПК и мобильных устройств: управляет захватом мыши (Pointer Lock), горячими клавишами и экранным D-pad.",
+              responsibilities: [
+                "Захват и освобождение курсора (Esc / L) через Pointer Lock API",
+                "Автоопределение тач-устройств и включение мобильного D-pad",
+                "Обработка WASD, прыжка, прицела и горячих клавиш (F для босса и др.)"
+              ],
+              files: [
+                {
+                  path: "engine/ui/input-manager.js",
+                  content: `export class InputManager {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.pointerLockStatusEl = document.getElementById('pointer-lock-status');
+
+    ctx.isPointerLocked = function isPointerLocked() {
+      return document.pointerLockElement === ctx.canvas;
+    };
+
+    ctx.updatePointerLockStatusUI = function updatePointerLockStatusUI() {
+      if (!ctx.pointerLockStatusEl) return;
+      ctx.pointerLockStatusEl.textContent = ctx.isPointerLocked()
+        ? '🔒 Мышь захвачена (Esc / L)'
+        : '🖱 Нажмите на экран для управления';
+    };
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "inventory_ui",
+              title: "Hotbar & Inventory UI",
+              subtitle: "engine/ui/inventory-ui.js",
+              x: 375, y: 185, w: 255, h: 76,
+              description: "Управляет нижним хотбаром блоков/инструментов, окном полного инвентаря, выбором яиц спавна и музыкального автомата (Jukebox).",
+              responsibilities: [
+                "Переключение активного слота хотбара (клавиши 1–9 и колесо мыши)",
+                "Модальное окно выбора трека/URL для Jukebox",
+                "Быстрый доступ к спавну овечек и аниме-персонажей"
+              ],
+              files: [
+                {
+                  path: "engine/ui/inventory-ui.js",
+                  content: `export class InventoryUI {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  selectSlot(index) {
+    this.ctx.activeHotbarSlot = index;
+    if (this.ctx.renderHotbar) this.ctx.renderHotbar();
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "customizer_ui",
+              title: "Girls Customizer UI",
+              subtitle: "engine/ui/girls-customizer-ui.js",
+              x: 68, y: 335, w: 255, h: 76,
+              description: "Панель кастомизации аниме-девочек: выбор пресетов (Асуна, Золушка, Сирена, Юука и др.), настройка палитр и пропорций.",
+              responsibilities: [
+                "Выбор активного скина/GLB-модели из GirlsConfig",
+                "Ползунки деформации тела в реальном времени",
+                "Сохранение и применение кастомных конфигураций"
+              ],
+              files: [
+                {
+                  path: "engine/ui/girls-customizer-ui.js",
+                  content: `export class GirlsCustomizerUI {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  applyPreset(presetKey) {
+    if (this.ctx.applyGirlPreset) {
+      this.ctx.applyGirlPreset(presetKey);
+    }
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "editor_html",
+              title: "3D Character Editor",
+              subtitle: "editor.html",
+              x: 375, y: 335, w: 255, h: 76,
+              description: "Отдельный 3D-редактор персонажей с OrbitControls и TransformControls для подгонки костей и экспорта JSON-пресетов.",
+              responsibilities: [
+                "Настройка пропорций тела (custom_character.json, female_body.json)",
+                "Визуальный предпросмотр GLB-ригов и поз",
+                "Экспорт конфигурации в JSON для основного движка"
+              ],
+              files: [
+                {
+                  path: "editor.html",
+                  content: `<section id="character-editor">
+  <h2>Редактор персонажа</h2>
+  <label>Масштаб корпуса <input type="range" id="body-scale" min="0.5" max="2.0" step="0.05" /></label>
+  <button id="export-json-btn">Экспорт custom_character.json</button>
+</section>`
+                },
+                {
+                  path: "custom_character.json",
+                  content: `{
+  "name": "CustomGirl",
+  "bustScale": 1.0,
+  "waistScale": 1.0,
+  "buttScale": 1.0,
+  "skinModel": "asuna_school.glb"
+}`
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "core_engine",
+          title: "2. CORE ENGINE & RUNTIME",
+          color: "orange",
+          x: 740, y: 40, w: 720, h: 520,
+          boxes: [
+            {
+              id: "game_engine",
+              title: "GameEngine Orchestrator",
+              subtitle: "engine/game-engine.js",
+              x: 770, y: 100, w: 265, h: 76,
+              description: "Главный оркестратор клиентского движка: создаёт общий контекст ctx, инстанцирует и связывает все 15+ подсистем игры.",
+              responsibilities: [
+                "Инициализация SceneManager, GameState и всех подсистем",
+                "Реэкспорт публичного API через engine/index.js",
+                "Передача общего контекста ctx между модулями"
+              ],
+              files: [
+                {
+                  path: "engine/game-engine.js",
+                  content: `import { createSoftware3DShim } from './software-renderer.js';
+import { PRESETS } from './character-data.js';
+import { createVoxelRaycaster } from './voxel-raycast.js';
+
+export class GameEngine {
+  constructor(THREE) {
+    this.THREE = THREE;
+    this.ctx = { THREE, presets: PRESETS };
+  }
+}`
+                },
+                {
+                  path: "engine/index.js",
+                  content: `export { initDebugConsole } from './debug-console.js';
+export { createSoftware3DShim } from './software-renderer.js';
+export { GameEngine, initializeGameEngine } from './game-engine.js';
+export { GirlsConfig } from './config/girls-config.js';
+export { createVoxelRaycaster } from './voxel-raycast.js';
+export { createBlockIndex } from './block-index.js';`
+                }
+              ]
+            },
+            {
+              id: "game_state",
+              title: "GameState Store",
+              subtitle: "engine/core/game-state.js",
+              x: 1095, y: 100, w: 265, h: 76,
+              description: "Единое хранилище изменяемого состояния клиента: флаги мира, параметры тела девочек, состояние мини-игры и сейф-мод.",
+              responsibilities: [
+                "Флаги worldDirty, worldReady, blockInstanceMap",
+                "Параметры деформации моделей (bustScale, waistScale, buttScale)",
+                "Состояние ритм-мини-игры (mgCombo, mgScore, mgBoostMult)"
+              ],
+              files: [
+                {
+                  path: "engine/core/game-state.js",
+                  content: `import { GirlsConfig } from '../config/girls-config.js';
+
+export class GameState {
+  constructor(THREE) {
+    const defaults = GirlsConfig.DEFAULT_BODY_PARAMS;
+    this.worldDirty = true;
+    this.worldReady = false;
+    this.blockInstanceMap = new Map();
+    this.dynamicBlockMeshes = new Map();
+    this.zeroMat4 = new THREE.Matrix4().makeScale(0, 0, 0);
+    this.animeBustScale = defaults.bustScale;
+    this.animeWaistScale = defaults.waistScale;
+    this.animeButtScale = defaults.buttScale;
+  }
+}`
+                },
+                {
+                  path: "engine/config/girls-config.js",
+                  content: `export const GirlsConfig = {
+  DEFAULT_BODY_PARAMS: {
+    bustScale: 1.0,
+    waistScale: 1.0,
+    buttScale: 1.0
+  }
+};`
+                }
+              ]
+            },
+            {
+              id: "scene_mgr",
+              title: "Scene, Camera & Lights",
+              subtitle: "engine/core/scene-manager.js",
+              x: 770, y: 245, w: 265, h: 76,
+              description: "Отвечает за создание WebGLRenderer / Software3DShim, THREE.Scene, PerspectiveCamera, туман, тени и пресеты графики (low/medium/high).",
+              responsibilities: [
+                "Создание <canvas> и переключение WebGL <-> Software fallback",
+                "Настройка AmbientLight, HemisphereLight и DirectionalLight",
+                "Автоопределение слабых и мобильных устройств при resize"
+              ],
+              files: [
+                {
+                  path: "engine/core/scene-manager.js",
+                  content: `export class SceneManager {
+  constructor(THREE, engineBadge) {
+    this.THREE = THREE;
+    this.engineBadge = engineBadge;
+    this.isWebGLMode = false;
+    this.initialQuality = 'high';
+    this.scene = null;
+    this.camera = null;
+    this.renderer = null;
+  }
+}`
+                },
+                {
+                  path: "engine/software-renderer.js",
+                  content: `// Программный 3D-шим на случай отсутствия WebGL
+export function createSoftware3DShim() {
+  const V3 = function (x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; };
+  V3.prototype.set = function (x, y, z) { this.x = x; this.y = y; this.z = z; return this; };
+  return { Vector3: V3 };
+}`
+                }
+              ]
+            },
+            {
+              id: "game_loop",
+              title: "Physics & Render Loop",
+              subtitle: "engine/runtime/game-loop.js",
+              x: 1095, y: 245, w: 265, h: 76,
+              description: "Главный цикл requestAnimationFrame: считает dt, обновляет физику игрока, анимацию 3-й руки, ботов и рендерит кадр.",
+              responsibilities: [
+                "Расчёт deltaTime и FPS/perf-метрик (frames, _perfWorstMs)",
+                "Обновление физики гравитации, прыжков и коллизий",
+                "Синхронный вызов апдейтов мира, сущностей и босса"
+              ],
+              files: [
+                {
+                  path: "engine/runtime/game-loop.js",
+                  content: `export class GameLoop {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.lastTime = performance.now();
+    ctx.frames = 0;
+    ctx.animate = function animate(now) {
+      if (window._engineInstanceId !== ctx.myEngineId) return;
+      ctx.activeAnimFrameId = requestAnimationFrame(ctx.animate);
+      const dt = Math.min(0.05, Math.max(0.001, (performance.now() - ctx.lastTime) / 1000));
+      ctx.lastTime = performance.now();
+      ctx.frames++;
+    };
+  }
+}`
+                },
+                {
+                  path: "engine/debug-console.js",
+                  content: `export function initDebugConsole() {
+  const logs = [];
+  return {
+    push(tag, msg) { logs.push({ ts: Date.now(), tag, msg }); }
+  };
+}`
+                }
+              ]
+            },
+            {
+              id: "settings_sync",
+              title: "Sliders & Settings Sync",
+              subtitle: "engine/systems/settings-sync.js",
+              x: 930, y: 405, w: 270, h: 76,
+              description: "Связывает ползунки в настройках, редакторе и окне девочек, обеспечивая мгновенное обновление UI и рассылку по WebSocket.",
+              responsibilities: [
+                "Синхронизация значений bust/waist/butt между тремя панелями UI",
+                "Отправка обновлённых настроек на сервер через mpBroadcast",
+                "Применение входящих сетевых настроек без цикличных обновлений"
+              ],
+              files: [
+                {
+                  path: "engine/systems/settings-sync.js",
+                  content: `export class SettingsSync {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.syncBustAndWaistUI = function syncBustAndWaistUI() {
+      const bStr = \`\${ctx.animeBustScale.toFixed(2)}x\`;
+      document.getElementById('val-anime-bust').textContent = bStr;
+      document.getElementById('val-editor-bust').textContent = bStr;
+      document.getElementById('val-girls-bust').textContent = bStr;
+    };
+  }
+}`
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "characters_systems",
+          title: "3. CHARACTERS, BOSS & SYSTEMS",
+          color: "pink",
+          x: 1540, y: 40, w: 580, h: 520,
+          boxes: [
+            {
+              id: "rig_builder",
+              title: "Humanoid Rig Builder",
+              subtitle: "engine/characters/humanoid-rig-builder.js",
+              x: 1575, y: 100, w: 250, h: 76,
+              description: "Собирает 3D-скелеты и меши для игрока, процедурных гуманоидов и загружает GLB-модели аниме-девочек из models/*.glb.",
+              responsibilities: [
+                "Загрузка 14+ GLB-моделей (asuna_school, cinderella, siren и др.)",
+                "Настройка костей, точек крепления и морфинга пропорций",
+                "Хранение пресетов и JSON-конфигураций в character-data.js"
+              ],
+              files: [
+                {
+                  path: "engine/characters/humanoid-rig-builder.js",
+                  content: `export class HumanoidRigBuilder {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  buildRig(presetKey) {
+    return this.ctx.loadCharacterGLB(presetKey);
+  }
+}`
+                },
+                {
+                  path: "engine/character-data.js",
+                  content: `// Пресеты персонажей и дефолтные JSON-структуры тела
+export const PRESETS = {
+  asuna: { name: 'Asuna', model: '/models/asuna_school.glb' },
+  cinderella: { name: 'Cinderella', model: '/models/cinderella.glb' },
+  siren: { name: 'Siren', model: '/models/siren.glb' }
+};`
+                }
+              ]
+            },
+            {
+              id: "player_ctrl",
+              title: "Player & 3rd Arm Ctrl",
+              subtitle: "engine/characters/player-controller.js",
+              x: 1850, y: 100, w: 240, h: 76,
+              description: "Управляет ригом локального игрока: переключением 1-го/3-го лица, видимостью головы, снежным бластером и 3-й рукой.",
+              responsibilities: [
+                "Позиционирование и масштабирование thirdArmPivot / thirdArmTip",
+                "Синхронизация поворота камеры (yaw/pitch) с телом игрока",
+                "Отображение удерживаемого блока или предмета в руке"
+              ],
+              files: [
+                {
+                  path: "engine/characters/player-controller.js",
+                  content: `export class PlayerController {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.applyThirdArmSettings = function applyThirdArmSettings() {
+      if (!ctx.playerRig || !ctx.playerRig.thirdArmPivot) return;
+      ctx.playerRig.thirdArmPivot.visible = ctx.thirdArmVisible;
+      const len = Math.max(0.4, ctx.thirdArmLength);
+      ctx.playerRig.thirdArmMesh.scale.set(1, len, 1);
+    };
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "entity_mgr",
+              title: "Entity & Girls Spawner",
+              subtitle: "engine/entities/entity-manager.js",
+              x: 1575, y: 265, w: 250, h: 76,
+              description: "Создаёт и обновляет всех NPC в мире: процедурных овечек (createSheepMesh) и аниме-девочек по списку спавна.",
+              responsibilities: [
+                "Спавн овечек и аниме-персонажей с уникальными netId",
+                "Пересборка 3D-моделей при изменении скинов/пресетов",
+                "Подсчёт активных сущностей и AI-блуждание по чанкам"
+              ],
+              files: [
+                {
+                  path: "engine/entities/entity-manager.js",
+                  content: `export class EntityManager {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.createSheepMesh = function createSheepMesh() {
+      const group = new ctx.THREE.Group();
+      const woolMat = new ctx.THREE.MeshLambertMaterial({ color: 0xf8fafc });
+      const body = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(0.76, 0.68, 1.05), woolMat);
+      group.add(body);
+      return group;
+    };
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "boss_interact",
+              title: "Boss, Actions & Effects",
+              subtitle: "engine/systems/",
+              x: 1850, y: 265, w: 240, h: 76,
+              description: "Боевая и интерактивная логика: босс-файт «Хлэпэтэн» (3 фазы, арена, лазеры), взаимодействия с NPC, тосты, звуки и снег.",
+              responsibilities: [
+                "BossManager: триггер на F, 3 фазы (300→200→100 HP), boss_ost.mp3",
+                "InteractionSystem: сейф-мод, взятие, позы, шлепок, ритм-игра",
+                "EffectsManager: тосты, крики, конфетти и снежный покров"
+              ],
+              files: [
+                {
+                  path: "engine/systems/boss-manager.js",
+                  content: `export class BossManager {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const playBossSfx = (name, vol = 0.8) => {
+      const a = new Audio(\`/sounds/boss/\${name}.mp3\`);
+      a.volume = Math.max(0, Math.min(1, vol));
+      a.play().catch(() => {});
+      return a;
+    };
+  }
+}`
+                },
+                {
+                  path: "engine/systems/interaction-system.js",
+                  content: `export class InteractionSystem {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.applySafeMode = function applySafeMode() {
+      if (ctx.playerRig && ctx.playerRig.thirdArmPivot) {
+        ctx.playerRig.thirdArmPivot.visible = !ctx.safeMode && ctx.thirdArmVisible;
+      }
+    };
+  }
+}`
+                },
+                {
+                  path: "engine/systems/effects-manager.js",
+                  content: `export class EffectsManager {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.player = {
+      pos: new ctx.THREE.Vector3(0, 3.5, 0),
+      vel: new ctx.THREE.Vector3(0, 0, 0),
+      yaw: 0, pitch: -0.08, onGround: false
+    };
+  }
+}`
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "voxel_world",
+          title: "4. VOXEL WORLD & ASSETS",
+          color: "pink",
+          x: 40, y: 650, w: 620, h: 560,
+          boxes: [
+            {
+              id: "world_mgr",
+              title: "World & Chunk Manager",
+              subtitle: "engine/world/world-manager.js",
+              x: 68, y: 715, w: 255, h: 76,
+              description: "Генерирует открытый воксельный мир (чанки 16×16), управляет дверьми, TNT, камерами видеонаблюдения, Jukebox и коллизиями.",
+              responsibilities: [
+                "Индексация блоков по чанкам (engine/block-index.js)",
+                "Динамическая подгрузка/выгрузка чанков вокруг игрока",
+                "Физика коллизий AABB и защита структурных колонн"
+              ],
+              files: [
+                {
+                  path: "engine/world/world-manager.js",
+                  content: `import { buildMergedChunkMeshes } from './chunk-mesher.js';
+
+export class WorldManager {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.WORLD_HALF = 2000;
+    ctx.CHUNK_SIZE = 16;
+    ctx.worldMap = new Map();
+    ctx.jukeboxes = new Map();
+    ctx.protectedStructureCols = new Set();
+  }
+}`
+                },
+                {
+                  path: "engine/block-index.js",
+                  content: `export function createBlockIndex(worldMap, chunkSize) {
+  const chunkBlockIndex = new Map();
+  const keyOf = (x, y, z) => \`\${x},\${y},\${z}\`;
+
+  function indexWorldBlock(x, y, z, type) {
+    const blockKey = keyOf(x, y, z);
+    worldMap.set(blockKey, type);
+    const chunkKey = \`\${Math.floor(x / chunkSize)},\${Math.floor(z / chunkSize)}\`;
+    let keys = chunkBlockIndex.get(chunkKey);
+    if (!keys) chunkBlockIndex.set(chunkKey, keys = new Set());
+    keys.add(blockKey);
+    return blockKey;
+  }
+  return { chunkBlockIndex, keyOf, indexWorldBlock };
+}`
+                }
+              ]
+            },
+            {
+              id: "block_reg",
+              title: "Block & Texture Registry",
+              subtitle: "engine/world/block-registry.js",
+              x: 375, y: 715, w: 255, h: 76,
+              description: "Словарь всех типов блоков (BLOCK_TYPES), процедурная генерация 16×16 пиксельных текстур и загрузка PNG-текстур из textures/block/.",
+              responsibilities: [
+                "Генерация пиксельных текстур (grass_side, noise и др.)",
+                "Загрузка 30+ текстур блоков (bedrock, diamond, tnt, jukebox)",
+                "Конфигурация материалов (прозрачность, свечение, прочность)"
+              ],
+              files: [
+                {
+                  path: "engine/world/block-registry.js",
+                  content: `export class BlockRegistry {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.makePixelTexture = function makePixelTexture(baseHex, accentHex, mode = 'noise') {
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      return c;
+    };
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "chunk_mesher",
+              title: "Chunk Mesher & Raycast",
+              subtitle: "engine/world/chunk-mesher.js",
+              x: 68, y: 920, w: 255, h: 76,
+              description: "Объединяет непрозрачные воксели чанка в один BufferGeometry на материал с отсечением скрытых граней и обрабатывает луч прицела.",
+              responsibilities: [
+                "Hidden Face Culling (1 draw call на уникальный материал чанка)",
+                "DDA-рейкаст по воксельной сетке (voxel-raycast.js)",
+                "Ломание/установка блоков и взмах руки (voxel-interaction.js)"
+              ],
+              files: [
+                {
+                  path: "engine/world/chunk-mesher.js",
+                  content: `const OPAQUE_SOLID_TYPES = new Set([
+  'stone', 'dirt', 'grass', 'sakura_grass', 'planks', 'wood', 'brick',
+  'gold', 'diamond', 'obsidian', 'lamp', 'bookshelf', 'tnt',
+  'white_concrete', 'black_concrete', 'glowstone', 'bedrock'
+]);
+
+const FACES = [
+  { dir: [1, 0, 0],  norm: [1, 0, 0] },
+  { dir: [-1, 0, 0], norm: [-1, 0, 0] },
+  { dir: [0, 1, 0],  norm: [0, 1, 0] },
+  { dir: [0, -1, 0], norm: [0, -1, 0] }
+];`
+                },
+                {
+                  path: "engine/world/voxel-interaction.js",
+                  content: `export class VoxelInteraction {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.raycastVoxel = ctx.createVoxelRaycaster({
+      THREE: ctx.THREE, player: ctx.player,
+      worldMap: ctx.worldMap, keyOf: ctx.keyOf
+    });
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "bk_emotes",
+              title: "Burger King, GLB & Emotes",
+              subtitle: "models/ & emotes/",
+              x: 375, y: 920, w: 255, h: 76,
+              description: "Хранилище и загрузчики 3D-ассетов: здание Burger King (OBJ/MTL + воксельная коллизия), GLB-модели персонажей и FBX-танцы.",
+              responsibilities: [
+                "models/burger_king/evocity_v3_burkerking.obj — 3D-здание на карте",
+                "burger-king-voxels.js — воксельная сетка коллизий здания",
+                "emotes/*.fbx + FBXLoader.js — танцы (banana, hiphop, samba, spooky)"
+              ],
+              files: [
+                {
+                  path: "engine/world/burger-king-model.js",
+                  content: `export function loadBurgerKingStructure(ctx) {
+  const modelPath = '/models/burger_king/evocity_v3_burkerking.obj';
+  return ctx.loadOBJWithMaterials(modelPath);
+}`
+                },
+                {
+                  path: "emotes/emotes.json",
+                  content: `{
+  "emotes": [
+    { "id": "banana", "file": "emotes/banana.fbx" },
+    { "id": "chicken", "file": "emotes/chicken.fbx" },
+    { "id": "hiphop", "file": "emotes/hiphop.fbx" },
+    { "id": "samba", "file": "emotes/samba.fbx" },
+    { "id": "spooky", "file": "emotes/spooky.fbx" }
+  ]
+}`
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "net_server",
+          title: "5. NETWORK, SERVER & OPS",
+          color: "green",
+          x: 740, y: 650, w: 720, h: 560,
+          boxes: [
+            {
+              id: "mp_client",
+              title: "WebSocket MP Client",
+              subtitle: "engine/network/multiplayer-client.js",
+              x: 770, y: 715, w: 265, h: 76,
+              description: "Клиентский транспорт мультиплеера: поддерживает WebSocket-подключение, реконнект, интерполяцию удалённых игроков и импорт/экспорт мира.",
+              responsibilities: [
+                "Отправка локальной позиции, yaw/pitch и действий (mpBroadcast)",
+                "Создание и обновление удалённых игроков и сущностей (ensureRemoteEntity)",
+                "Синхронизация чата, блоков, скинов девочек и фаз босса"
+              ],
+              files: [
+                {
+                  path: "engine/network/multiplayer-client.js",
+                  content: `export class MultiplayerClient {
+  constructor(ctx) {
+    this.ctx = ctx;
+  }
+
+  init() {
+    const ctx = this.ctx;
+    ctx.mp = { ws: null, connected: false, remotes: new Map(), playerId: null };
+    ctx.mpBroadcast = function mpBroadcast(msg) {
+      if (!ctx.mp.ws || ctx.mp.ws.readyState !== 1) return;
+      msg.from = ctx.mp.playerId;
+      ctx.mp.ws.send(JSON.stringify(msg));
+    };
+  }
+}`
+                }
+              ]
+            },
+            {
+              id: "node_server",
+              title: "Authoritative WS Server",
+              subtitle: "server.js",
+              x: 1095, y: 715, w: 265, h: 76,
+              description: "Быстрый однокомнатный Node.js + ws сервер: раздаёт статику (HTML, JS, GLB, звуки) и держит единое авторитетное состояние мира.",
+              responsibilities: [
+                "HTTP-сервер на порту 6767 + WebSocketServer (библиотека ws)",
+                "Хранение state: players, entities, blocks, jukeboxes, chatHistory, boss",
+                "Рассылка диффов состояния всем подключённым клиентам"
+              ],
+              files: [
+                {
+                  path: "server.js",
+                  content: `const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = Number(process.env.PORT || 6767);
+
+// Single authoritative game state
+const state = {
+  worldSeed: Math.floor(Math.random() * 2147483647) + 1,
+  players: new Map(),
+  entities: new Map(),
+  blocks: new Map(),
+  jukeboxes: new Map(),
+  chatHistory: [],
+  boss: { state: 'roam' }
+};`
+                },
+                {
+                  path: "package.json",
+                  content: `{
+  "name": "pilaksasa-server",
+  "version": "1.0.0",
+  "description": "Fast single-room WebSocket game server for pilaksasa",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "^8.23.3" }
+}`
+                }
+              ]
+            },
+            {
+              id: "jukebox_audio",
+              title: "Jukebox Cache & Audio",
+              subtitle: "jukebox_cache/ & sounds/",
+              x: 770, y: 920, w: 265, h: 76,
+              description: "Аудио-подсистема: кэширует скачанные MP3-треки для музыкальных автоматов в jukebox_cache/ и хранит звуки босса и мемов.",
+              responsibilities: [
+                "jukebox_cache/*.mp3 — локальный кэш треков по SHA-256 хэшу",
+                "sounds/boss/*.mp3 — OST, лазеры, рёв, топанье, смех босса",
+                "sounds/*.mp3, *.mp4 — звуки меню, взаимодействий и мемов"
+              ],
+              files: [
+                {
+                  path: "server.js (audio cache)",
+                  content: `const SOUNDS_DIR = path.join(__dirname, 'sounds');
+const JUKEBOX_CACHE_DIR = path.join(__dirname, 'jukebox_cache');
+if (!fs.existsSync(JUKEBOX_CACHE_DIR)) {
+  fs.mkdirSync(JUKEBOX_CACHE_DIR, { recursive: true });
+}
+const AUDIO_MIME = {
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.mp4': 'video/mp4'
+};`
+                }
+              ]
+            },
+            {
+              id: "tg_deploy",
+              title: "Telegram Bot & Deploy",
+              subtitle: "tg_bot/bot.py & deploy.sh",
+              x: 1095, y: 920, w: 265, h: 76,
+              description: "Операционный контур: Telegram-бот для управления и мониторинга, плюс bash-скрипты сборки архива и rsync-обновления на сервере.",
+              responsibilities: [
+                "tg_bot/bot.py — Python-бот (python-telegram-bot) со state.json",
+                "deploy.sh — сборка tar.gz/zip архива для выкладки",
+                "update.sh — синхронизация /opt/pilaksasa-game через rsync"
+              ],
+              files: [
+                {
+                  path: "tg_bot/bot.py",
+                  content: `import asyncio
+import logging
+from pathlib import Path
+from telegram.ext import Application, CommandHandler
+
+BASE_DIR = Path(__file__).resolve().parent
+STATE_FILE = BASE_DIR / "state.json"
+ENV_FILE = BASE_DIR / ".env"
+
+logger = logging.getLogger("agy-tg-bot")`
+                },
+                {
+                  path: "update.sh",
+                  content: `#!/usr/bin/env bash
+set -Eeuo pipefail
+APP_DIR="\${APP_DIR:-/opt/pilaksasa-game}"
+rsync -a --delete --exclude 'node_modules' --exclude 'jukebox_cache' ./ "\${APP_DIR}/"`
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "playcanvas_qa",
+          title: "6. PLAYCANVAS PORT & TESTS",
+          color: "blue",
+          x: 1540, y: 650, w: 580, h: 560,
+          boxes: [
+            {
+              id: "pc_port",
+              title: "PlayCanvas 2.x Port",
+              subtitle: "playcanvas-port/",
+              x: 1575, y: 715, w: 250, h: 76,
+              description: "Полностью автономный порт игры на движок PlayCanvas 2.x с собственным server.js, локальными ассетами и совместимым WS-протоколом.",
+              responsibilities: [
+                "playcanvas-port/server.js — раздача /vendor/playcanvas.min.js и WS",
+                "1-в-1 совместимость сетевого протокола с основным сервером",
+                "Автономные копии models/, textures/, sounds/ и редактора"
+              ],
+              files: [
+                {
+                  path: "playcanvas-port/README.md",
+                  content: `# PlayCanvas Port (pilaksasa-game)
+Полный автономный порт игры на движок PlayCanvas 2.x (vendor/playcanvas.min.js).
+
+## Запуск
+cd playcanvas-port
+node server.js`
+                }
+              ]
+            },
+            {
+              id: "pc_engine",
+              title: "PlayCanvas Core & Kit",
+              subtitle: "playcanvas-port/engine/",
+              x: 1850, y: 715, w: 240, h: 76,
+              description: "Адаптерный слой, заменяющий вызовы THREE.* на API PlayCanvas 2.x (pc.Application, pc.Entity, pc.Mesh, pc.StandardMaterial).",
+              responsibilities: [
+                "pc-kit.js и pc-runtime.js — обёртки геометрий, материалов и GLB",
+                "scene-manager.js — настройка pc.Application и pc.FOG_LINEAR",
+                "pc-editor-helpers.js — поддержка редактора персонажей"
+              ],
+              files: [
+                {
+                  path: "playcanvas-port/engine/index.js",
+                  content: `// Точка входа модулей PlayCanvas-порта
+export { GameEngine, initializeGameEngine } from './game-engine.js';
+export { createSoftware3DShim } from './software-renderer.js';`
+                }
+              ]
+            },
+            {
+              id: "mp_emulator",
+              title: "MP Bot Emulator & Utils",
+              subtitle: "tests/mp-bot-emulator.js",
+              x: 1705, y: 920, w: 265, h: 76,
+              description: "Инструменты тестирования и вспомогательные утилиты: эмулятор мультиплеерных ботов для нагрузочных тестов и Python-скрипты.",
+              responsibilities: [
+                "playcanvas-port/tests/mp-bot-emulator.js — эмуляция WS-игроков",
+                "ocr.py — вспомогательный OCR-скрипт в корне проекта",
+                "socks5_net2.py — сетевая утилита проксирования"
+              ],
+              files: [
+                {
+                  path: "playcanvas-port/tests/mp-bot-emulator.js",
+                  content: `// Эмулятор ботов для проверки WebSocket-мультиплеера
+const WebSocket = require('ws');
+const WS_URL = process.env.WS_URL || 'ws://localhost:6767';
+
+function spawnBot(index) {
+  const ws = new WebSocket(WS_URL);
+  ws.on('open', () => console.log(\`Bot #\${index} connected\`));
+}`
+                }
+              ]
+            }
+          ]
+        }
+      ],
+
+      // 26 чистых ортогональных связей без пересечений с карточками
+      edges: [
+        { from: "player", to: "input_mgr", label: "mouse & keys", style: "solid", points: [[295, 132], [295, 158], [195, 158], [195, 185]], labelPos: [200, 158] },
+        { from: "player", to: "inventory_ui", label: "hotbar & HUD", style: "solid", points: [[405, 132], [405, 158], [502, 158], [502, 185]], labelPos: [495, 158] },
+        { from: "input_mgr", to: "customizer_ui", label: "opens menu", style: "dashed", points: [[195, 261], [195, 335]], labelPos: [195, 298] },
+        { from: "inventory_ui", to: "editor_html", label: "opens editor", style: "dashed", points: [[502, 261], [502, 335]], labelPos: [502, 298] },
+
+        { from: "player", to: "game_engine", label: "initializeGameEngine()", style: "solid", points: [[470, 108], [690, 108], [690, 126], [770, 126]], labelPos: [680, 76] },
+        { from: "game_engine", to: "game_state", label: "creates ctx state", style: "solid", points: [[1035, 138], [1095, 138]], labelPos: [1065, 118] },
+        { from: "game_engine", to: "scene_mgr", label: "init Three.js scene", style: "solid", points: [[902, 176], [902, 245]], labelPos: [902, 210] },
+        { from: "game_state", to: "game_loop", label: "reads dirty flags", style: "solid", points: [[1227, 176], [1227, 245]], labelPos: [1227, 210] },
+        { from: "scene_mgr", to: "game_loop", label: "renders frame", style: "solid", points: [[1035, 283], [1095, 283]], labelPos: [1065, 306] },
+        { from: "customizer_ui", to: "settings_sync", label: "slider changes", style: "solid", points: [[323, 373], [348, 373], [348, 443], [930, 443]], labelPos: [685, 443] },
+        { from: "editor_html", to: "settings_sync", label: "exports JSON", style: "dashed", points: [[630, 373], [690, 373], [690, 466], [930, 466]], labelPos: [810, 466] },
+
+        { from: "game_engine", to: "rig_builder", label: "loads GLB rigs", style: "solid", points: [[902, 100], [902, 62], [1700, 62], [1700, 100]], labelPos: [1300, 62] },
+        { from: "input_mgr", to: "player_ctrl", label: "yaw / pitch / aim", style: "solid", points: [[195, 185], [195, 22], [1970, 22], [1970, 100]], labelPos: [1100, 22] },
+        { from: "rig_builder", to: "entity_mgr", label: "builds NPC mesh", style: "solid", points: [[1700, 176], [1700, 265]], labelPos: [1700, 220] },
+        { from: "player_ctrl", to: "boss_interact", label: "F key / slap / grab", style: "solid", points: [[1970, 176], [1970, 265]], labelPos: [1970, 220] },
+        { from: "game_loop", to: "boss_interact", label: "ticks boss & fx", style: "solid", points: [[1360, 283], [1495, 283], [1495, 316], [1850, 316]], labelPos: [1495, 260] },
+        { from: "entity_mgr", to: "game_loop", label: "updates AI rigs", style: "dashed", points: [[1575, 290], [1510, 290], [1510, 262], [1360, 262]], labelPos: [1495, 342] },
+
+        { from: "game_engine", to: "world_mgr", label: "builds open world", style: "solid", points: [[770, 152], [712, 152], [712, 610], [195, 610], [195, 715]], labelPos: [450, 610] },
+        { from: "world_mgr", to: "block_reg", label: "uses BLOCK_TYPES", style: "solid", points: [[323, 753], [375, 753]], labelPos: [349, 730] },
+        { from: "world_mgr", to: "chunk_mesher", label: "merges chunk faces", style: "solid", points: [[195, 791], [195, 920]], labelPos: [195, 855] },
+        { from: "inventory_ui", to: "chunk_mesher", label: "places / breaks block", style: "dashed", points: [[630, 223], [678, 223], [678, 845], [135, 845], [135, 920]], labelPos: [360, 845] },
+        { from: "world_mgr", to: "bk_emotes", label: "loads Burger King", style: "solid", points: [[280, 791], [280, 875], [502, 875], [502, 920]], labelPos: [440, 875] },
+        { from: "bk_emotes", to: "entity_mgr", label: "plays FBX dances", style: "dashed", points: [[630, 958], [700, 958], [700, 588], [1680, 588], [1680, 341]], labelPos: [1180, 588] },
+
+        { from: "chunk_mesher", to: "mp_client", label: "syncs block edits", style: "solid", points: [[323, 958], [345, 958], [345, 1035], [840, 1035], [840, 791]], labelPos: [610, 1035] },
+        { from: "settings_sync", to: "mp_client", label: "broadcasts sliders", style: "solid", points: [[1065, 481], [1065, 566], [902, 566], [902, 715]], labelPos: [902, 628] },
+        { from: "boss_interact", to: "mp_client", label: "syncs boss phase", style: "solid", points: [[1970, 341], [1970, 610], [965, 610], [965, 715]], labelPos: [1480, 610] },
+        { from: "mp_client", to: "node_server", label: "WebSocket JSON sync", style: "solid", points: [[1035, 753], [1095, 753]], labelPos: [1065, 730] },
+        { from: "node_server", to: "jukebox_audio", label: "caches & serves MP3", style: "solid", points: [[1165, 791], [1165, 855], [902, 855], [902, 920]], labelPos: [1035, 855] },
+        { from: "node_server", to: "tg_deploy", label: "managed & deployed", style: "dashed", points: [[1227, 791], [1227, 920]], labelPos: [1227, 855] },
+
+        { from: "node_server", to: "pc_port", label: "1-to-1 WS protocol", style: "dashed", points: [[1360, 753], [1575, 753]], labelPos: [1495, 730] },
+        { from: "pc_port", to: "pc_engine", label: "runs PlayCanvas 2.x", style: "solid", points: [[1825, 753], [1850, 753]], labelPos: [1837, 730] },
+        { from: "mp_emulator", to: "node_server", label: "load tests WS room", style: "dashed", points: [[1705, 958], [1495, 958], [1495, 775], [1360, 775]], labelPos: [1495, 890] }
+      ]
+    };
+
+    // =========================================================================
+    // 2. СОСТОЯНИЕ И DOM-ССЫЛКИ
+    // =========================================================================
+    const WORLD_W = 2160;
+    const WORLD_H = 1260;
+    const MIN_SCALE = 0.22;
+    const MAX_SCALE = 2.4;
+
+    const appEl = document.getElementById("app");
+    const viewportEl = document.getElementById("viewport");
+    const worldEl = document.getElementById("world");
+    const groupsLayer = document.getElementById("groupsLayer");
+    const edgesGroup = document.getElementById("edgesGroup");
+    const cardsLayer = document.getElementById("cardsLayer");
+
+    const zoomValueEl = document.getElementById("zoomValue");
+    const searchInput = document.getElementById("searchInput");
+    const searchCountEl = document.getElementById("searchCount");
+    const searchClearBtn = document.getElementById("searchClear");
+
+    const sidePanelEl = document.getElementById("sidePanel");
+    const panelGroupTagEl = document.getElementById("panelGroupTag");
+    const panelTitleEl = document.getElementById("panelTitle");
+    const panelSubtitleEl = document.getElementById("panelSubtitle");
+    const panelDescEl = document.getElementById("panelDesc");
+    const panelRespListEl = document.getElementById("panelRespList");
+    const panelConnWrapEl = document.getElementById("panelConnWrap");
+    const panelConnChipsEl = document.getElementById("panelConnChips");
+    const panelFilesListEl = document.getElementById("panelFilesList");
+    const panelFilePathEl = document.getElementById("panelFilePath");
+    const codeTableEl = document.getElementById("codeTable");
+    const btnCopyCode = document.getElementById("btnCopyCode");
+
+    const state = {
+      scale: 1,
+      tx: 0,
+      ty: 0,
+      isPanning: false,
+      panStartX: 0,
+      panStartY: 0,
+      panOriginTx: 0,
+      panOriginTy: 0,
+      selectedBoxId: null,
+      hoveredBoxId: null,
+      activeFileIndex: 0,
+      searchQuery: ""
+    };
+
+    const boxMap = new Map();
+    const groupByBoxId = new Map();
+    const cardEls = new Map();
+    const edgeEls = [];
+
+    // =========================================================================
+    // 3. ГЕНЕРАЦИЯ SVG-ПУТЕЙ С СКРУГЛЁННЫМИ ОРТОГОНАЛЬНЫМИ УГЛАМИ
+    // =========================================================================
+    function buildRoundedOrthogonalPath(points, radius = 12) {
+      if (!points || points.length < 2) return "";
+      if (points.length === 2) {
+        return `M ${points[0][0]} ${points[0][1]} L ${points[1][0]} ${points[1][1]}`;
+      }
+
+      let d = `M ${points[0][0]} ${points[0][1]}`;
+      for (let i = 1; i < points.length - 1; i++) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        const next = points[i + 1];
+
+        const dx1 = curr[0] - prev[0];
+        const dy1 = curr[1] - prev[1];
+        const len1 = Math.hypot(dx1, dy1);
+
+        const dx2 = next[0] - curr[0];
+        const dy2 = next[1] - curr[1];
+        const len2 = Math.hypot(dx2, dy2);
+
+        if (len1 === 0 || len2 === 0) continue;
+
+        const r = Math.min(radius, len1 / 2, len2 / 2);
+        const ux1 = dx1 / len1;
+        const uy1 = dy1 / len1;
+        const ux2 = dx2 / len2;
+        const uy2 = dy2 / len2;
+
+        const pBeforeX = curr[0] - ux1 * r;
+        const pBeforeY = curr[1] - uy1 * r;
+        const pAfterX = curr[0] + ux2 * r;
+        const pAfterY = curr[1] + uy2 * r;
+
+        d += ` L ${pBeforeX.toFixed(1)} ${pBeforeY.toFixed(1)}`;
+        d += ` Q ${curr[0]} ${curr[1]} ${pAfterX.toFixed(1)} ${pAfterY.toFixed(1)}`;
+      }
+
+      const last = points[points.length - 1];
+      d += ` L ${last[0]} ${last[1]}`;
+      return d;
+    }
+
+    // =========================================================================
+    // 4. РЕНДЕР ДИАГРАММЫ
+    // =========================================================================
+    function renderDiagram() {
+      groupsLayer.innerHTML = "";
+      edgesGroup.innerHTML = "";
+      cardsLayer.innerHTML = "";
+      boxMap.clear();
+      groupByBoxId.clear();
+      cardEls.clear();
+      edgeEls.length = 0;
+
+      for (const group of DIAGRAM.groups) {
+        const gEl = document.createElement("div");
+        gEl.className = `group-box color-${group.color}`;
+        gEl.style.left = `${group.x}px`;
+        gEl.style.top = `${group.y}px`;
+        gEl.style.width = `${group.w}px`;
+        gEl.style.height = `${group.h}px`;
+
+        const titleEl = document.createElement("div");
+        titleEl.className = "group-title";
+        titleEl.textContent = group.title;
+        gEl.appendChild(titleEl);
+        groupsLayer.appendChild(gEl);
+
+        for (const box of group.boxes) {
+          boxMap.set(box.id, box);
+          groupByBoxId.set(box.id, group);
+
+          const card = document.createElement("div");
+          card.className = `module-card${box.kind === "pill" ? " kind-pill" : ""}`;
+          card.dataset.id = box.id;
+          card.style.left = `${box.x}px`;
+          card.style.top = `${box.y}px`;
+          card.style.width = `${box.w}px`;
+          card.style.height = `${box.h}px`;
+
+          const cardTitle = document.createElement("div");
+          cardTitle.className = "card-title";
+          cardTitle.textContent = box.title;
+          card.appendChild(cardTitle);
+
+          if (box.subtitle) {
+            const cardSub = document.createElement("div");
+            cardSub.className = "card-subtitle";
+            cardSub.textContent = box.subtitle;
+            card.appendChild(cardSub);
+          }
+
+          if (box.files && box.files.length > 0 && box.kind !== "pill") {
+            const badge = document.createElement("span");
+            badge.className = "card-badge";
+            badge.textContent = `${box.files.length}f`;
+            card.appendChild(badge);
+          }
+
+          card.addEventListener("mouseenter", () => {
+            state.hoveredBoxId = box.id;
+            updateHighlightState();
+          });
+
+          card.addEventListener("mouseleave", () => {
+            if (state.hoveredBoxId === box.id) {
+              state.hoveredBoxId = null;
+              updateHighlightState();
+            }
+          });
+
+          card.addEventListener("click", (e) => {
+            e.stopPropagation();
+            selectBox(box.id);
+          });
+
+          cardsLayer.appendChild(card);
+          cardEls.set(box.id, card);
+        }
+      }
+
+      const svgNS = "http://www.w3.org/2000/svg";
+      for (const edge of DIAGRAM.edges) {
+        const g = document.createElementNS(svgNS, "g");
+        g.setAttribute("class", "edge-group");
+
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("class", `edge-path${edge.style === "dashed" ? " is-dashed" : ""}`);
+        path.setAttribute("d", buildRoundedOrthogonalPath(edge.points, 12));
+        path.setAttribute("marker-end", "url(#arrow-default)");
+        g.appendChild(path);
+
+        if (edge.label) {
+          const lx = edge.labelPos[0];
+          const ly = edge.labelPos[1];
+          const textWidth = Math.max(60, edge.label.length * 6.2 + 14);
+          const rectH = 19;
+
+          const rect = document.createElementNS(svgNS, "rect");
+          rect.setAttribute("class", "edge-label-bg");
+          rect.setAttribute("x", lx - textWidth / 2);
+          rect.setAttribute("y", ly - rectH / 2);
+          rect.setAttribute("width", textWidth);
+          rect.setAttribute("height", rectH);
+          g.appendChild(rect);
+
+          const text = document.createElementNS(svgNS, "text");
+          text.setAttribute("class", "edge-label-text");
+          text.setAttribute("x", lx);
+          text.setAttribute("y", ly);
+          text.textContent = edge.label;
+          g.appendChild(text);
+        }
+
+        edgesGroup.appendChild(g);
+        edgeEls.push({ edge, g, path });
+      }
+    }
+
+    // =========================================================================
+    // 5. ПОДСВЕТКА СВЯЗЕЙ И ПОИСК
+    // =========================================================================
+    function updateHighlightState() {
+      const focusId = state.hoveredBoxId;
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const matchedIds = new Set();
+      if (q.length > 0) {
+        for (const [id, box] of boxMap.entries()) {
+          const inTitle = box.title.toLowerCase().includes(q);
+          const inSub = (box.subtitle || "").toLowerCase().includes(q);
+          const inDesc = (box.description || "").toLowerCase().includes(q);
+          const inFiles = (box.files || []).some(
+            (f) => f.path.toLowerCase().includes(q) || f.content.toLowerCase().includes(q)
+          );
+          if (inTitle || inSub || inDesc || inFiles) {
+            matchedIds.add(id);
+          }
+        }
+        searchCountEl.textContent = `${matchedIds.size}`;
+        searchCountEl.classList.add("is-visible");
+        searchClearBtn.classList.add("is-visible");
+      } else {
+        searchCountEl.classList.remove("is-visible");
+        searchClearBtn.classList.remove("is-visible");
+      }
+
+      const connectedIds = new Set();
+      if (focusId) {
+        connectedIds.add(focusId);
+        for (const item of edgeEls) {
+          const isRel = item.edge.from === focusId || item.edge.to === focusId;
+          if (isRel) {
+            connectedIds.add(item.edge.from);
+            connectedIds.add(item.edge.to);
+            item.g.classList.add("is-highlighted");
+            item.g.classList.remove("is-dimmed");
+            item.path.setAttribute("marker-end", "url(#arrow-active)");
+          } else {
+            item.g.classList.remove("is-highlighted");
+            item.g.classList.add("is-dimmed");
+            item.path.setAttribute("marker-end", "url(#arrow-default)");
+          }
+        }
+      } else {
+        for (const item of edgeEls) {
+          item.g.classList.remove("is-highlighted");
+          item.g.classList.toggle("is-dimmed", q.length > 0);
+          item.path.setAttribute("marker-end", "url(#arrow-default)");
+        }
+      }
+
+      for (const [id, card] of cardEls.entries()) {
+        card.classList.toggle("is-selected", id === state.selectedBoxId);
+        card.classList.toggle("is-connected", Boolean(focusId && connectedIds.has(id) && id !== focusId));
+        card.classList.toggle("is-search-match", q.length > 0 && matchedIds.has(id));
+
+        let dim = false;
+        if (focusId && !connectedIds.has(id)) dim = true;
+        if (q.length > 0 && !matchedIds.has(id)) dim = true;
+        card.classList.toggle("is-dimmed", dim);
+      }
+    }
+
+    // =========================================================================
+    // 6. ЗУМ И ПАНОРАМИРОВАНИЕ
+    // =========================================================================
+    function applyTransform() {
+      worldEl.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
+      zoomValueEl.textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    function zoomAt(clientX, clientY, nextScale) {
+      const rect = viewportEl.getBoundingClientRect();
+      const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, nextScale));
+      const px = clientX - rect.left;
+      const py = clientY - rect.top;
+
+      const worldX = (px - state.tx) / state.scale;
+      const worldY = (py - state.ty) / state.scale;
+
+      state.scale = clamped;
+      state.tx = px - worldX * clamped;
+      state.ty = py - worldY * clamped;
+      applyTransform();
+    }
+
+    function fitToScreen() {
+      const rect = viewportEl.getBoundingClientRect();
+      const pad = 48;
+      const availW = Math.max(200, rect.width - pad * 2);
+      const availH = Math.max(200, rect.height - pad * 2);
+      const s = Math.min(availW / WORLD_W, availH / WORLD_H, 1.05);
+
+      state.scale = Math.max(MIN_SCALE, s);
+      state.tx = (rect.width - WORLD_W * state.scale) / 2;
+      state.ty = (rect.height - WORLD_H * state.scale) / 2;
+      applyTransform();
+    }
+
+    function resetTo100() {
+      const rect = viewportEl.getBoundingClientRect();
+      state.scale = 1;
+      state.tx = (rect.width - WORLD_W) / 2;
+      state.ty = (rect.height - WORLD_H) / 2;
+      applyTransform();
+    }
+
+    viewportEl.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      zoomAt(e.clientX, e.clientY, state.scale * factor);
+    }, { passive: false });
+
+    viewportEl.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest(".module-card")) return;
+      state.isPanning = true;
+      state.panStartX = e.clientX;
+      state.panStartY = e.clientY;
+      state.panOriginTx = state.tx;
+      state.panOriginTy = state.ty;
+      viewportEl.classList.add("is-panning");
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!state.isPanning) return;
+      state.tx = state.panOriginTx + (e.clientX - state.panStartX);
+      state.ty = state.panOriginTy + (e.clientY - state.panStartY);
+      applyTransform();
+    });
+
+    window.addEventListener("mouseup", () => {
+      if (!state.isPanning) return;
+      state.isPanning = false;
+      viewportEl.classList.remove("is-panning");
+    });
+
+    document.getElementById("btnZoomIn").addEventListener("click", () => {
+      const rect = viewportEl.getBoundingClientRect();
+      zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, state.scale * 1.15);
+    });
+
+    document.getElementById("btnZoomOut").addEventListener("click", () => {
+      const rect = viewportEl.getBoundingClientRect();
+      zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, state.scale / 1.15);
+    });
+
+    document.getElementById("btnFit").addEventListener("click", fitToScreen);
+    document.getElementById("btnReset").addEventListener("click", resetTo100);
+
+    document.getElementById("btnFullscreen").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // =========================================================================
+    // 7. БОКОВАЯ ПАНЕЛЬ (ОПИСАНИЕ + СВЯЗИ + КОД)
+    // =========================================================================
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    const TOKEN_REGEX = new RegExp(
+      [
+        "(\\/\\/.*$|#.*$|<!--.*?-->)",
+        "(\\/\\*[\\s\\S]*?\\*\\/)",
+        "(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`)",
+        "(@[A-Za-z_][A-Za-z0-9_]*)",
+        "\\b(import|export|from|def|class|function|const|let|var|return|if|else|for|while|switch|case|default|new|true|false|null|None|True|False|async|await|try|catch|require|module)\\b",
+        "\\b([A-Z][A-Za-z0-9_]{1,})\\b",
+        "\\b(\\d+(?:[._]\\d+)*)\\b"
+      ].join("|"),
+      "gm"
+    );
+
+    function highlightCodeLine(line) {
+      let out = "";
+      let lastIndex = 0;
+      TOKEN_REGEX.lastIndex = 0;
+      let match;
+
+      while ((match = TOKEN_REGEX.exec(line)) !== null) {
+        if (match.index > lastIndex) {
+          out += escapeHtml(line.slice(lastIndex, match.index));
+        }
+        const token = match[0];
+        let cls = "";
+        if (match[1] || match[2]) cls = "tok-comment";
+        else if (match[3]) cls = "tok-string";
+        else if (match[4]) cls = "tok-ann";
+        else if (match[5]) cls = "tok-keyword";
+        else if (match[6]) cls = "tok-type";
+        else if (match[7]) cls = "tok-number";
+
+        out += cls ? `<span class="${cls}">${escapeHtml(token)}</span>` : escapeHtml(token);
+        lastIndex = TOKEN_REGEX.lastIndex;
+      }
+
+      if (lastIndex < line.length) {
+        out += escapeHtml(line.slice(lastIndex));
+      }
+      return out || " ";
+    }
+
+    function renderCodeViewer(file) {
+      panelFilePathEl.textContent = file.path;
+      const lines = file.content.split("\n");
+      const rowsHtml = lines
+        .map((line, idx) => {
+          return `<tr><td class="code-line-num">${idx + 1}</td><td class="code-line-text">${highlightCodeLine(line)}</td></tr>`;
+        })
+        .join("");
+      codeTableEl.innerHTML = rowsHtml;
+
+      btnCopyCode.classList.remove("is-copied");
+      btnCopyCode.querySelector("span").textContent = "Копировать";
+    }
+
+    function selectBox(boxId) {
+      const box = boxMap.get(boxId);
+      const group = groupByBoxId.get(boxId);
+      if (!box || !group) return;
+
+      state.selectedBoxId = boxId;
+      state.activeFileIndex = 0;
+
+      panelGroupTagEl.textContent = group.title;
+      panelTitleEl.textContent = box.title;
+      panelSubtitleEl.textContent = box.subtitle || "root/entry";
+      panelDescEl.textContent = box.description || "";
+
+      // Список обязанностей
+      panelRespListEl.innerHTML = "";
+      (box.responsibilities || []).forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        panelRespListEl.appendChild(li);
+      });
+
+      // Кликабельные связи модуля
+      panelConnChipsEl.innerHTML = "";
+      const relEdges = DIAGRAM.edges.filter((e) => e.from === boxId || e.to === boxId);
+      if (relEdges.length > 0) {
+        panelConnWrapEl.style.display = "";
+        relEdges.forEach((e) => {
+          const isOut = e.from === boxId;
+          const targetId = isOut ? e.to : e.from;
+          const targetBox = boxMap.get(targetId);
+          if (!targetBox) return;
+
+          const chip = document.createElement("button");
+          chip.className = "conn-chip";
+          chip.textContent = `${isOut ? "→" : "←"} ${targetBox.title} (${e.label})`;
+          chip.addEventListener("click", () => selectBox(targetId));
+          panelConnChipsEl.appendChild(chip);
+        });
+      } else {
+        panelConnWrapEl.style.display = "none";
+      }
+
+      // Вкладки файлов
+      panelFilesListEl.innerHTML = "";
+      const files = box.files || [];
+      files.forEach((file, index) => {
+        const btn = document.createElement("button");
+        btn.className = `file-tab${index === 0 ? " is-active" : ""}`;
+        btn.textContent = file.path.split("/").pop();
+        btn.title = file.path;
+        btn.addEventListener("click", () => {
+          state.activeFileIndex = index;
+          panelFilesListEl.querySelectorAll(".file-tab").forEach((el, i) => {
+            el.classList.toggle("is-active", i === index);
+          });
+          renderCodeViewer(file);
+        });
+        panelFilesListEl.appendChild(btn);
+      });
+
+      if (files.length > 0) {
+        renderCodeViewer(files[0]);
+      } else {
+        panelFilePathEl.textContent = "Нет прикреплённых файлов";
+        codeTableEl.innerHTML = "";
+      }
+
+      appEl.classList.add("panel-open");
+      sidePanelEl.setAttribute("aria-hidden", "false");
+      updateHighlightState();
+    }
+
+    function closePanel() {
+      appEl.classList.remove("panel-open");
+      sidePanelEl.setAttribute("aria-hidden", "true");
+      state.selectedBoxId = null;
+      updateHighlightState();
+    }
+
+    document.getElementById("btnClosePanel").addEventListener("click", closePanel);
+
+    btnCopyCode.addEventListener("click", async () => {
+      const box = boxMap.get(state.selectedBoxId);
+      if (!box || !box.files || !box.files[state.activeFileIndex]) return;
+      const text = box.files[state.activeFileIndex].content;
+
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+      }
+
+      btnCopyCode.classList.add("is-copied");
+      btnCopyCode.querySelector("span").textContent = "Скопировано!";
+      setTimeout(() => {
+        btnCopyCode.classList.remove("is-copied");
+        btnCopyCode.querySelector("span").textContent = "Копировать";
+      }, 1600);
+    });
+
+    searchInput.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      updateHighlightState();
+    });
+
+    searchClearBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      state.searchQuery = "";
+      updateHighlightState();
+      searchInput.focus();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && appEl.classList.contains("panel-open")) {
+        closePanel();
+      }
+    });
+
+    // =========================================================================
+    // 8. ИНИЦИАЛИЗАЦИЯ
+    // =========================================================================
+    renderDiagram();
+    fitToScreen();
+  </script>
+</body>
+</html>

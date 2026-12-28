@@ -422,7 +422,14 @@ export class MultiplayerClient {
                     rec.targetYaw = data.yaw + Math.PI;
                     if(rec.rig.root.position.distanceTo(rec.targetPos) > 4) rec.rig.root.position.copy(rec.targetPos);
                     const swing=Math.sin(data.step||0)*0.45;
-                    if(!data.emote){rec.rig.leftLegPivot.rotation.x=swing;rec.rig.rightLegPivot.rotation.x=-swing;}
+                    if(!data.emote){
+                        rec.rig.leftLegPivot.rotation.x=swing;
+                        rec.rig.rightLegPivot.rotation.x=-swing;
+                        if(rec.rig.leftKneePivot) rec.rig.leftKneePivot.rotation.x=Math.max(0.04, Math.max(0, -swing)*0.85);
+                        if(rec.rig.rightKneePivot) rec.rig.rightKneePivot.rotation.x=Math.max(0.04, Math.max(0, swing)*0.85);
+                        if(rec.rig.leftElbowPivot) rec.rig.leftElbowPivot.rotation.x=-0.14-Math.max(0, swing*0.45)*0.55;
+                        if(rec.rig.rightElbowPivot) rec.rig.rightElbowPivot.rotation.x=-0.14-Math.max(0, -swing*0.45)*0.55;
+                    }
                     if(typeof ctx.syncHeldWeaponOnRig === 'function') ctx.syncHeldWeaponOnRig(rec.rig, data.heldItem || null);
                     if(rec.rig.thirdArmPivot){
                         rec.rig.thirdArmPivot.visible = !ctx.safeMode;
@@ -1018,9 +1025,9 @@ export class MultiplayerClient {
                 ctx.removeBlockData=function(x,y,z){
                     const prevType = ctx.worldMap.get(ctx.keyOf(x, y, z));
                     console.warn(`[BREAK] Ломаем блок (${x}, ${y}, ${z}) тип: ${prevType}, worldMap.size: ${ctx.worldMap.size}`);
-                    ctx.originalRemoveBlockData(x,y,z);
                     ctx.offlineBlockChanges.set(ctx.keyOf(x,y,z),null);
                     ctx.revealUndergroundNeighbors(x, y, z);
+                    ctx.originalRemoveBlockData(x,y,z);
                     if(ctx.mp.connected)ctx.mpBroadcast({type:'world',action:'remove',x,y,z});
                 };
 
@@ -1136,6 +1143,19 @@ export class MultiplayerClient {
                                 const [x, y, z] = k.split(',').map(Number);
                                 ctx.indexWorldBlock(x, y, z, v);
                             }
+                        });
+                        // Восстанавливаем подземные стены/пол (-1..-27) вокруг взорванных или выкопанных ям
+                        wData.changes.forEach(([k, v]) => {
+                            if (v !== null) return;
+                            const [x, y, z] = k.split(',').map(Number);
+                            [[0,-1,0],[0,1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]].forEach(([dx, dy, dz]) => {
+                                const nx = x + dx, ny = y + dy, nz = z + dz;
+                                const nk = ctx.keyOf(nx, ny, nz);
+                                if (ny >= -27 && ny < ctx.getTerrainHeight(nx, nz) && !ctx.worldMap.has(nk) && !ctx.offlineBlockChanges.has(nk)) {
+                                    const bt = ny === -27 ? 'bedrock' : (ny >= ctx.getTerrainHeight(nx, nz) - 1 ? 'dirt' : 'stone');
+                                    ctx.indexWorldBlock(nx, ny, nz, bt);
+                                }
+                            });
                         });
                         ctx.worldDirty = true;
                     }

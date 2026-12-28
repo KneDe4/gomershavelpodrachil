@@ -283,8 +283,22 @@ export class BlockRegistry {
                     return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3C10 3 6 11 6 19c0 6 4 10 10 10s10-4 10-10C26 11 22 3 16 3z' fill='${b}' stroke='%230f172a' stroke-width='1.8'/%3E%3Ccircle cx='12' cy='14' r='2.6' fill='${s}'/%3E%3Ccircle cx='19' cy='11' r='1.8' fill='${s}'/%3E%3Ccircle cx='20' cy='20' r='3' fill='${s}'/%3E%3Ccircle cx='11' cy='22' r='2' fill='${s}'/%3E%3Ccircle cx='16' cy='18' r='1.5' fill='${s}'/%3E%3Cellipse cx='12' cy='9' rx='1.6' ry='3' fill='%23ffffff' opacity='0.45' transform='rotate(-18 12 9)'/%3E%3C/svg%3E`;
                 };
 
+                ctx.goldOreRes = ctx.createBlockMaterials('#64748b', '#facc15', '#64748b', '#facc15');
+                ctx.growSoilRes = ctx.createBlockMaterials('#5c3a21', '#3f2715', '#4d301b', '#331f10');
+                ctx.wetGrowSoilRes = ctx.createBlockMaterials('#2a180c', '#180d06', '#24140a', '#140b05');
+                ctx.growLampRes = ctx.createBlockMaterials('#e879f9', '#f0abfc', '#a855f7', '#d946ef');
+
                 ctx.BLOCK_TYPES = {
                     herb_plant: { name: 'Лунная трава', materials: null, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Cdefs%3E%3ClinearGradient id='hg' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%236ee7b7'/%3E%3Cstop offset='1' stop-color='%23047857'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='14' y='20' width='4' height='10' fill='%2378350f'/%3E%3Crect x='15' y='20' width='2' height='10' fill='%2392400e'/%3E%3Cpath d='M15 21C7 22 4 14 7 9C11 9 14 13 15 17Z' fill='url(%23hg)' stroke='%23064e3b' stroke-width='1.2'/%3E%3Cpath d='M17 21C25 22 28 14 25 9C21 9 18 13 17 17Z' fill='url(%23hg)' stroke='%23064e3b' stroke-width='1.2'/%3E%3Cpath d='M16 19C10 13 11 4 16 3C21 4 22 13 16 19Z' fill='%2334d399' stroke='%23064e3b' stroke-width='1.2'/%3E%3Crect x='15' y='6' width='2' height='9' fill='%23a7f3d0'/%3E%3Ccircle cx='8' cy='11' r='1.4' fill='%23e0f2fe'/%3E%3Ccircle cx='24' cy='12' r='1.2' fill='%23c4b5fd'/%3E%3Ccircle cx='16' cy='4' r='1.3' fill='%23fef08a'/%3E%3C/svg%3E` },
+                    herb_sprout_1: { name: 'Росток травы', notInCreative: true, materials: null, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='15' y='18' width='2' height='11' fill='%2315803d'/%3E%3Ccircle cx='13' cy='17' r='3' fill='%234ade80'/%3E%3Ccircle cx='19' cy='18' r='2.5' fill='%2322c55e'/%3E%3C/svg%3E` },
+                    herb_sprout_2: { name: 'Подросшая трава', notInCreative: true, materials: null, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='14.5' y='14' width='3' height='15' fill='%2315803d'/%3E%3Cpath d='M15 20C9 20 8 13 11 10C14 10 15 14 15 18Z' fill='%2334d399'/%3E%3Cpath d='M17 20C23 20 24 13 21 10C18 10 17 14 17 18Z' fill='%2334d399'/%3E%3C/svg%3E` },
+                    herb_seed: { name: 'Семя лунной травы', isTool: true, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='12' cy='20' rx='3.2' ry='4.5' transform='rotate(-22 12 20)' fill='%2384cc16' stroke='%23365314' stroke-width='1.2'/%3E%3Cellipse cx='20' cy='18' rx='3' ry='4.2' transform='rotate(18 20 18)' fill='%23a3e635' stroke='%23365314' stroke-width='1.2'/%3E%3Cellipse cx='16' cy='12' rx='2.8' ry='4' fill='%234ade80' stroke='%2314532d' stroke-width='1.2'/%3E%3Ccircle cx='16' cy='11' r='1' fill='%23fef08a'/%3E%3C/svg%3E` },
+                    ground_herb: { name: 'Молотая трава', isTool: true, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M7 25C9 15 23 15 25 25Z' fill='%234ade80' stroke='%2314532d' stroke-width='1.4'/%3E%3Ccircle cx='13' cy='21' r='1.5' fill='%23bbf7d0'/%3E%3Ccircle cx='19' cy='22' r='1.4' fill='%2386efac'/%3E%3Ccircle cx='16' cy='18' r='1.2' fill='%23fef08a'/%3E%3C/svg%3E` },
+                    grinder: { name: 'Мельница', materials: null, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='16' width='22' height='12' rx='3' fill='%2378350f' stroke='%23451a03' stroke-width='1.4'/%3E%3Crect x='9' y='9' width='14' height='8' rx='2' fill='%2394a3b8' stroke='%23334155' stroke-width='1.2'/%3E%3Crect x='14' y='4' width='4' height='6' fill='%23cbd5e1'/%3E%3Cpath d='M18 6h6v4' fill='none' stroke='%23fbbf24' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='22' r='3' fill='%234ade80'/%3E%3C/svg%3E` },
+                    grow_soil: { name: 'Спец. почва', materials: ctx.growSoilRes.materials, icon: ctx.growSoilRes.icon },
+                    wet_grow_soil: { name: 'Увлажнённая почва', notInCreative: true, materials: ctx.wetGrowSoilRes.materials, icon: ctx.wetGrowSoilRes.icon },
+                    grow_lamp: { name: 'Фитолампа', materials: ctx.growLampRes.materials, icon: ctx.growLampRes.icon },
+                    gold_ore: { name: 'Золотая руда', materials: ctx.goldOreRes.materials, icon: ctx.goldOreRes.icon },
                     brewing_stand: { name: 'Варочная стойка', materials: null, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='26' width='26' height='4' rx='1' fill='%2364748b' stroke='%231e293b' stroke-width='1.2'/%3E%3Crect x='5' y='24' width='6' height='4' fill='%2394a3b8'/%3E%3Crect x='21' y='24' width='6' height='4' fill='%2394a3b8'/%3E%3Crect x='14' y='4' width='4' height='22' fill='%23f59e0b' stroke='%2378350f' stroke-width='1'/%3E%3Crect x='15' y='5' width='1.5' height='20' fill='%23fef08a'/%3E%3Crect x='12' y='3' width='8' height='3' rx='1' fill='%23475569'/%3E%3Cpath d='M14 11H6v5M18 11h8v5' fill='none' stroke='%23fbbf24' stroke-width='2' stroke-linecap='round'/%3E%3Crect x='4' y='16' width='6' height='7' rx='2' fill='%23e0f2fe' stroke='%23334155' stroke-width='1'/%3E%3Crect x='5' y='19' width='4' height='3.2' rx='1' fill='%23a855f7'/%3E%3Crect x='22' y='16' width='6' height='7' rx='2' fill='%23e0f2fe' stroke='%23334155' stroke-width='1'/%3E%3Crect x='23' y='19' width='4' height='3.2' rx='1' fill='%2306b6d4'/%3E%3Crect x='13' y='18' width='6' height='7' rx='2' fill='%23e0f2fe' stroke='%23334155' stroke-width='1'/%3E%3Crect x='14' y='21' width='4' height='3.2' rx='1' fill='%23f472b6'/%3E%3C/svg%3E` },
                     white_powder: { name: 'Белый порошок', isTool: true, icon: `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='pg' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23ffffff'/%3E%3Cstop offset='.55' stop-color='%23ede9fe'/%3E%3Cstop offset='1' stop-color='%23a78bfa'/%3E%3C/linearGradient%3E%3ClinearGradient id='gg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23e0f2fe' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%2364748b' stop-opacity='.55'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='12' y='3' width='8' height='4' rx='1' fill='%23b45309' stroke='%2378350f' stroke-width='1'/%3E%3Crect x='11' y='7' width='10' height='4' rx='1' fill='url(%23gg)' stroke='%23cbd5e1' stroke-width='1.2'/%3E%3Cpath d='M11 11L6 20C5 23 6.5 28 11 28H21C25.5 28 27 23 26 20L21 11Z' fill='url(%23gg)' stroke='%23e2e8f0' stroke-width='1.4'/%3E%3Cpath d='M8 21C9 18 12 19 16 18C20 17 23 18 24 21L23 25.5C22 26.5 21 26.5 16 26.5C11 26.5 10 26.5 9 25.5Z' fill='url(%23pg)'/%3E%3Ccircle cx='13' cy='21' r='1.2' fill='%23ffffff'/%3E%3Ccircle cx='19' cy='23' r='1.1' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='20' r='1' fill='%23c4b5fd'/%3E%3Cpath d='M9 19L12 13' stroke='%23ffffff' stroke-width='1.5' stroke-linecap='round' opacity='.7'/%3E%3Ccircle cx='24' cy='9' r='1.3' fill='%23f5f3ff'/%3E%3Ccircle cx='8' cy='11' r='1' fill='%23ddd6fe'/%3E%3C/svg%3E` },
                     grass: { name: 'Дёрн', materials: ctx.grassRes.materials, icon: ctx.grassRes.icon },
@@ -505,36 +519,327 @@ export class BlockRegistry {
                     if (slot) slot.innerHTML = ctx.herbBackpack.ingredientLoaded ? `<span>🌿</span><span>Загружено</span>` : `<span>🌿 ${ctx.herbBackpack.herb}</span><span>Лунная трава</span>`;
                     try { localStorage.setItem(ctx.herbBackpackStorageKey, JSON.stringify({ herb: ctx.herbBackpack.herb, powder: ctx.herbBackpack.powder })); } catch (e) {}
                 };
-                ctx.openBrewingStand = function openBrewingStand() {
+                ctx.grinderModal = document.getElementById('grinder-modal');
+                window.playClimaxFinishSound = () => {
+                    try {
+                        const a = new Audio('/sounds/climax_finish.mp3');
+                        a.volume = 0.85;
+                        a.play().catch(() => {});
+                    } catch (_) {}
+                };
+                const getProcAudioCtx = () => {
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    if (!AC) return null;
+                    const ac = window._procSfxAc || (window._procSfxAc = new AC());
+                    if (ac.state === 'suspended') ac.resume().catch(() => {});
+                    return ac;
+                };
+                const playBrewBubbleSfx = (volMult = 1) => {
+                    try {
+                        const ac = getProcAudioCtx();
+                        if (!ac || volMult <= 0.01) return;
+                        const t = ac.currentTime;
+                        const osc = ac.createOscillator();
+                        const gain = ac.createGain();
+                        const baseF = 240 + Math.random() * 190;
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(baseF, t);
+                        osc.frequency.exponentialRampToValueAtTime(baseF * 1.65, t + 0.09);
+                        gain.gain.setValueAtTime(0.06 * volMult, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+                        osc.connect(gain);
+                        gain.connect(ac.destination);
+                        osc.start(t);
+                        osc.stop(t + 0.12);
+                    } catch (_) {}
+                };
+                const playGrinderWorkSfx = (volMult = 1) => {
+                    try {
+                        const ac = getProcAudioCtx();
+                        if (!ac || volMult <= 0.01) return;
+                        const t = ac.currentTime;
+                        const osc = ac.createOscillator();
+                        const gain = ac.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(110 + Math.random() * 45, t);
+                        osc.frequency.exponentialRampToValueAtTime(62, t + 0.11);
+                        gain.gain.setValueAtTime(0.075 * volMult, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+                        osc.connect(gain);
+                        gain.connect(ac.destination);
+                        osc.start(t);
+                        osc.stop(t + 0.14);
+                    } catch (_) {}
+                };
+                ctx.setupProcessorMachine = (cfg) => {
+                    const st = { inputCount: 0, outputCount: 0, progress: 0, durationMs: cfg.durationMs, lastTick: 0, timer: null, sfxAt: 0, blockPos: null };
+                    const updateProg = () => {
+                        const fill = document.getElementById(cfg.fillId);
+                        const status = document.getElementById(cfg.statusId);
+                        const pct = st.inputCount > 0 ? Math.min(100, Math.round((st.progress / st.durationMs) * 100)) : 0;
+                        if (fill) fill.style.width = `${pct}%`;
+                        if (status) status.textContent = st.inputCount > 0 ? `${pct}%` : (st.outputCount > 0 ? 'Готово' : '0%');
+                    };
+                    const ensureTicker = () => {
+                        if (st.timer) return;
+                        st.lastTick = performance.now();
+                        st.timer = setInterval(() => {
+                            const now = performance.now();
+                            const dt = Math.min(250, Math.max(0, now - st.lastTick));
+                            st.lastTick = now;
+                            const maxStack = ctx.MAX_STACK || 64;
+                            if (st.inputCount <= 0 || st.outputCount >= maxStack) {
+                                st.progress = 0;
+                                clearInterval(st.timer);
+                                st.timer = null;
+                                if (cfg.modalEl && !cfg.modalEl.classList.contains('hidden')) render();
+                                return;
+                            }
+                            st.progress += dt;
+                            if (typeof cfg.onTickSfx === 'function' && now - st.sfxAt >= (cfg.sfxIntervalMs || 420)) {
+                                st.sfxAt = now;
+                                let volMult = 1;
+                                if (st.blockPos && ctx.player && ctx.player.pos) {
+                                    const d = Math.hypot(
+                                        ctx.player.pos.x - st.blockPos.x,
+                                        ctx.player.pos.y - st.blockPos.y,
+                                        ctx.player.pos.z - st.blockPos.z
+                                    );
+                                    volMult = d <= 10 ? Math.max(0, 1 - d / 10) : 0;
+                                }
+                                if (volMult > 0.01) cfg.onTickSfx(volMult);
+                            }
+                            let finishedOne = false;
+                            while (st.progress >= st.durationMs && st.inputCount > 0 && st.outputCount < maxStack) {
+                                st.progress -= st.durationMs;
+                                st.inputCount--;
+                                st.outputCount++;
+                                finishedOne = true;
+                            }
+                            if (st.inputCount <= 0 || st.outputCount >= maxStack) st.progress = 0;
+                            if (cfg.modalEl && !cfg.modalEl.classList.contains('hidden')) {
+                                if (finishedOne) render();
+                                else updateProg();
+                            }
+                        }, 50);
+                    };
+                    const render = () => {
+                        const inSlot = document.getElementById(cfg.slotInId);
+                        const outSlot = document.getElementById(cfg.slotOutId);
+                        const invGrid = document.getElementById(cfg.gridId);
+                        const inDef = ctx.BLOCK_TYPES[cfg.inputItem];
+                        const outDef = ctx.BLOCK_TYPES[cfg.outputItem];
+                        if (inSlot && inDef) {
+                            inSlot.innerHTML = st.inputCount > 0
+                                ? `<img src="${inDef.icon}" alt="${inDef.name}" class="w-9 h-9 rounded-sm pointer-events-none" style="image-rendering:pixelated"><span class="absolute bottom-0.5 right-1 text-[10px] font-bold text-white drop-shadow">${st.inputCount}</span>`
+                                : `<span class="text-lg opacity-50 pointer-events-none">${cfg.emptyIcon}</span><span class="text-[9px] text-slate-400 pointer-events-none">${cfg.emptyLabel}</span>`;
+                        }
+                        if (outSlot && outDef) {
+                            outSlot.innerHTML = st.outputCount > 0
+                                ? `<img src="${outDef.icon}" alt="${outDef.name}" class="w-9 h-9 rounded-sm pointer-events-none" style="image-rendering:pixelated"><span class="absolute bottom-0.5 right-1 text-[10px] font-bold text-white drop-shadow">${st.outputCount}</span>`
+                                : `<span class="text-lg opacity-40 pointer-events-none">${cfg.outEmptyIcon}</span><span class="text-[9px] text-slate-400 pointer-events-none">Пусто</span>`;
+                        }
+                        updateProg();
+                        if (!invGrid) return;
+                        invGrid.innerHTML = '';
+                        const renderCell = (area, idx) => {
+                            const entry = typeof ctx.getSlotEntry === 'function' ? ctx.getSlotEntry(area, idx) : null;
+                            const def = entry ? ctx.BLOCK_TYPES[entry.id] : null;
+                            const cell = document.createElement('button');
+                            cell.type = 'button';
+                            cell.className = `hotbar-slot aspect-square w-full rounded-md flex items-center justify-center relative ${entry && entry.id === cfg.inputItem ? 'ring-1 ring-emerald-400/60' : ''}`;
+                            if (def) {
+                                cell.draggable = true;
+                                cell.innerHTML = `<img src="${def.icon}" alt="${def.name}" class="w-5 h-5 rounded-sm pointer-events-none" style="image-rendering:pixelated"><span class="absolute bottom-0 right-0.5 text-[8px] font-bold text-white drop-shadow pointer-events-none">${entry.count}</span>`;
+                                cell.addEventListener('dragstart', (ev) => {
+                                    ev.dataTransfer?.setData('text/plain', JSON.stringify({ src: 'inv', area, idx }));
+                                });
+                            }
+                            cell.addEventListener('dragover', (ev) => ev.preventDefault());
+                            cell.addEventListener('drop', (ev) => {
+                                ev.preventDefault();
+                                let payload = null;
+                                try { payload = JSON.parse(ev.dataTransfer?.getData('text/plain') || 'null'); } catch (_) {}
+                                if (!payload) return;
+                                const maxStack = ctx.MAX_STACK || 64;
+                                if (payload.src === 'proc_out' && st.outputCount > 0) {
+                                    const cur = ctx.getSlotEntry(area, idx);
+                                    if (!cur) {
+                                        const move = Math.min(maxStack, st.outputCount);
+                                        ctx.setSlotEntry(area, idx, { id: cfg.outputItem, count: move });
+                                        st.outputCount -= move;
+                                    } else if (cur.id === cfg.outputItem && cur.count < maxStack) {
+                                        const move = Math.min(maxStack - cur.count, st.outputCount);
+                                        ctx.setSlotEntry(area, idx, { id: cfg.outputItem, count: cur.count + move });
+                                        st.outputCount -= move;
+                                    }
+                                    ctx.renderHotbar?.(); ctx.renderInvStorage?.(); render();
+                                } else if (payload.src === 'proc_in' && st.inputCount > 0) {
+                                    const cur = ctx.getSlotEntry(area, idx);
+                                    if (!cur) {
+                                        const move = Math.min(maxStack, st.inputCount);
+                                        ctx.setSlotEntry(area, idx, { id: cfg.inputItem, count: move });
+                                        st.inputCount -= move;
+                                    } else if (cur.id === cfg.inputItem && cur.count < maxStack) {
+                                        const move = Math.min(maxStack - cur.count, st.inputCount);
+                                        ctx.setSlotEntry(area, idx, { id: cfg.inputItem, count: cur.count + move });
+                                        st.inputCount -= move;
+                                    }
+                                    ctx.renderHotbar?.(); ctx.renderInvStorage?.(); render();
+                                } else if (payload.src === 'inv') {
+                                    const from = ctx.getSlotEntry(payload.area, payload.idx);
+                                    const to = ctx.getSlotEntry(area, idx);
+                                    if (!from) return;
+                                    if (!to) {
+                                        ctx.setSlotEntry(area, idx, from);
+                                        ctx.setSlotEntry(payload.area, payload.idx, null);
+                                    } else if (to.id === from.id && to.count < maxStack) {
+                                        const add = Math.min(maxStack - to.count, from.count);
+                                        ctx.setSlotEntry(area, idx, { id: to.id, count: to.count + add });
+                                        ctx.setSlotEntry(payload.area, payload.idx, from.count - add > 0 ? { id: from.id, count: from.count - add } : null);
+                                    } else {
+                                        ctx.setSlotEntry(area, idx, from);
+                                        ctx.setSlotEntry(payload.area, payload.idx, to);
+                                    }
+                                    ctx.renderHotbar?.(); ctx.renderInvStorage?.(); render();
+                                }
+                            });
+                            let lpTimer = null, lpFired = false;
+                            cell.addEventListener('pointerdown', () => {
+                                lpFired = false; clearTimeout(lpTimer);
+                                lpTimer = setTimeout(() => { lpFired = true; ctx.showInvItemActions?.(cell, area, idx); }, 380);
+                            });
+                            const clearLP = () => clearTimeout(lpTimer);
+                            cell.addEventListener('pointerup', clearLP); cell.addEventListener('pointerleave', clearLP); cell.addEventListener('pointercancel', clearLP);
+                            cell.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ctx.showInvItemActions?.(cell, area, idx); });
+                            cell.addEventListener('click', (ev) => {
+                                ev.stopPropagation();
+                                if (lpFired) { lpFired = false; return; }
+                                const cur = ctx.getSlotEntry(area, idx);
+                                if (cur && cur.id === cfg.inputItem) {
+                                    const space = (ctx.MAX_STACK || 64) - st.inputCount;
+                                    if (space > 0) {
+                                        const move = Math.min(space, cur.count);
+                                        st.inputCount += move;
+                                        ctx.setSlotEntry(area, idx, cur.count - move > 0 ? { id: cfg.inputItem, count: cur.count - move } : null);
+                                        ensureTicker();
+                                        ctx.renderHotbar?.(); ctx.renderInvStorage?.(); render();
+                                    }
+                                }
+                            });
+                            invGrid.appendChild(cell);
+                        };
+                        for (let i = 0; i < 9; i++) renderCell('hotbar', i);
+                        for (let i = 0; i < 27; i++) renderCell('storage', i);
+                    };
+                    const inSlot = document.getElementById(cfg.slotInId);
+                    const outSlot = document.getElementById(cfg.slotOutId);
+                    inSlot?.addEventListener('dragstart', (ev) => { if (st.inputCount > 0) ev.dataTransfer?.setData('text/plain', JSON.stringify({ src: 'proc_in' })); });
+                    inSlot?.addEventListener('dragover', (ev) => ev.preventDefault());
+                    inSlot?.addEventListener('drop', (ev) => {
+                        ev.preventDefault();
+                        let payload = null;
+                        try { payload = JSON.parse(ev.dataTransfer?.getData('text/plain') || 'null'); } catch (_) {}
+                        if (!payload || payload.src !== 'inv') return;
+                        const cur = ctx.getSlotEntry(payload.area, payload.idx);
+                        if (!cur || cur.id !== cfg.inputItem) { window.showGameToast?.(cfg.wrongItemMsg); return; }
+                        const space = (ctx.MAX_STACK || 64) - st.inputCount;
+                        if (space <= 0) return;
+                        const move = Math.min(space, cur.count);
+                        st.inputCount += move;
+                        ctx.setSlotEntry(payload.area, payload.idx, cur.count - move > 0 ? { id: cfg.inputItem, count: cur.count - move } : null);
+                        ensureTicker();
+                        ctx.renderHotbar?.(); ctx.renderInvStorage?.(); render();
+                    });
+                    inSlot?.addEventListener('click', () => {
+                        if (st.inputCount <= 0) return;
+                        if (typeof ctx.addItemToInventory === 'function' && ctx.addItemToInventory(cfg.inputItem, st.inputCount)) {
+                            st.inputCount = 0; st.progress = 0;
+                        } else window.showGameToast?.('В инвентаре нет места.');
+                        render();
+                    });
+                    outSlot?.addEventListener('dragstart', (ev) => { if (st.outputCount > 0) ev.dataTransfer?.setData('text/plain', JSON.stringify({ src: 'proc_out' })); });
+                    outSlot?.addEventListener('click', () => {
+                        if (st.outputCount <= 0 || typeof ctx.addItemToInventory !== 'function') return;
+                        let moved = 0;
+                        for (let i = 0; i < st.outputCount; i++) {
+                            if (ctx.addItemToInventory(cfg.outputItem, 1)) moved++;
+                            else break;
+                        }
+                        st.outputCount -= moved;
+                        if (moved > 0) window.showGameToast?.(cfg.collectMsg(moved));
+                        else window.showGameToast?.('В инвентаре нет места.');
+                        render();
+                    });
+                    document.getElementById(cfg.closeBtnId)?.addEventListener('click', () => { cfg.modalEl?.classList.add('hidden'); ctx.hideInvItemActions?.(); });
+                    cfg.modalEl?.addEventListener('click', (ev) => { if (ev.target === cfg.modalEl) { cfg.modalEl.classList.add('hidden'); ctx.hideInvItemActions?.(); } });
+                    return { state: st, render };
+                };
+
+                const brewProc = ctx.setupProcessorMachine({
+                    modalEl: ctx.brewModal,
+                    closeBtnId: 'btn-close-brew',
+                    slotInId: 'brew-herb-slot',
+                    slotOutId: 'brew-output-slot',
+                    gridId: 'brew-inv-grid',
+                    fillId: 'brew-progress-fill',
+                    statusId: 'brew-status-text',
+                    inputItem: 'ground_herb',
+                    outputItem: 'white_powder',
+                    durationMs: 10000,
+                    sfxIntervalMs: 460,
+                    onTickSfx: playBrewBubbleSfx,
+                    emptyIcon: '🌿',
+                    emptyLabel: 'Молотая',
+                    outEmptyIcon: '⬜',
+                    wrongItemMsg: 'Сначала перемели Лунную траву в Мельнице!',
+                    collectMsg: (n) => `Забрано в инвентарь: ${n}× Белый порошок`
+                });
+                ctx.brewState = brewProc.state;
+                ctx.renderBrewModal = brewProc.render;
+                ctx.openBrewingStand = function openBrewingStand(bx, by, bz) {
                     if (!ctx.brewModal) return;
+                    if (typeof bx === 'number') ctx.brewState.blockPos = { x: bx, y: by, z: bz };
                     ctx.exitPointerLockSafe();
                     ctx.closeAllModals();
                     ctx.updateHerbBackpack();
+                    ctx.renderBrewModal();
                     ctx.brewModal.classList.remove('hidden');
-                }
-                document.getElementById('btn-close-brew')?.addEventListener('click', () => ctx.brewModal?.classList.add('hidden'));
-                ctx.brewModal?.addEventListener('click', (event) => { if (event.target === ctx.brewModal) ctx.brewModal.classList.add('hidden'); });
-                document.getElementById('brew-herb-slot')?.addEventListener('click', () => {
-                    if (!ctx.herbBackpack.ingredientLoaded && ctx.herbBackpack.herb > 0) {
-                        ctx.herbBackpack.herb--;
-                        ctx.herbBackpack.ingredientLoaded = true;
-                        ctx.updateHerbBackpack();
-                    }
+                };
+
+                const grinderProc = ctx.setupProcessorMachine({
+                    modalEl: ctx.grinderModal,
+                    closeBtnId: 'btn-close-grinder',
+                    slotInId: 'grinder-input-slot',
+                    slotOutId: 'grinder-output-slot',
+                    gridId: 'grinder-inv-grid',
+                    fillId: 'grinder-progress-fill',
+                    statusId: 'grinder-status-text',
+                    inputItem: 'herb_plant',
+                    outputItem: 'ground_herb',
+                    durationMs: 4000,
+                    sfxIntervalMs: 320,
+                    onTickSfx: playGrinderWorkSfx,
+                    emptyIcon: '🌿',
+                    emptyLabel: 'Трава',
+                    outEmptyIcon: '🥣',
+                    wrongItemMsg: 'В мельницу можно положить только Лунную траву!',
+                    collectMsg: (n) => `Забрано в инвентарь: ${n}× Молотая трава`
                 });
-                document.getElementById('btn-brew')?.addEventListener('click', () => {
-                    if (!ctx.herbBackpack.ingredientLoaded) { window.showGameToast?.('Сначала положи лунную траву в слот.'); return; }
-                    ctx.herbBackpack.ingredientLoaded = false;
-                    ctx.herbBackpack.powder++;
-                    if (typeof ctx.addItemToInventory === 'function') ctx.addItemToInventory('white_powder', 1);
-                    ctx.updateHerbBackpack();
-                    window.showGameToast?.('Получен белый порошок.');
-                });
+                ctx.grinderState = grinderProc.state;
+                ctx.renderGrinderModal = grinderProc.render;
+                ctx.openGrinderModal = function openGrinderModal(bx, by, bz) {
+                    if (!ctx.grinderModal) return;
+                    if (typeof bx === 'number') ctx.grinderState.blockPos = { x: bx, y: by, z: bz };
+                    ctx.exitPointerLockSafe();
+                    ctx.closeAllModals();
+                    ctx.renderGrinderModal();
+                    ctx.grinderModal.classList.remove('hidden');
+                };
                 ctx.herbPackButton?.addEventListener('click', () => {
                     ctx.drinkWhitePowder();
                 });
-                ctx.drinkWhitePowder = function drinkWhitePowder() {
-                    if (ctx.herbBackpack.powder <= 0) { window.showGameToast?.('В рюкзаке нет белого порошка.'); return false; }
-                    ctx.herbBackpack.powder--;
+                ctx.activateWhitePowderEffect = function activateWhitePowderEffect() {
                     ctx.potionActiveUntil = performance.now() + 6 * 60 * 1000;
                     ctx.potionNextSoundAt = performance.now() + 1500;
                     ctx.potionEffectElapsed = 0;
@@ -551,29 +856,99 @@ export class BlockRegistry {
                     document.body.classList.add('potion-active');
                     ctx.playPotionEffectSound();
                     ctx.updateHerbBackpack();
-                    window.showGameToast?.('Зелье выпито: эффект лунного тумана на 6 минут.');
+                    window.showGameToast?.('Порошок съеден: эффект лунного тумана на 6 минут.');
                     return true;
+                };
+                ctx.drinkWhitePowder = function drinkWhitePowder() {
+                    if (ctx.herbBackpack.powder > 0) {
+                        ctx.herbBackpack.powder--;
+                        return ctx.activateWhitePowderEffect();
+                    }
+                    if (ctx.hotbar && ctx.hotbar[ctx.activeSlot] === 'white_powder' && ctx.hotbarCounts && ctx.hotbarCounts[ctx.activeSlot] > 0) {
+                        ctx.hotbarCounts[ctx.activeSlot]--;
+                        if (ctx.hotbarCounts[ctx.activeSlot] <= 0) ctx.hotbar[ctx.activeSlot] = null;
+                        ctx.renderHotbar?.();
+                        return ctx.activateWhitePowderEffect();
+                    }
+                    window.showGameToast?.('Нет белого порошка — свари его на стойке.');
+                    return false;
                 }
                 window.gameLogTag?.('info', 'ЗЕЛЬЕ', 'Система 3D-эффектов зелья инициализирована', { count: ctx.potionButts.length });
                 ctx.updateHerbBackpack();
                 if (typeof ctx.THREE.TextureLoader === 'function') {
                     const mcLoader = new ctx.THREE.TextureLoader();
+                    const matCache = new Map();
                     const loadMcMat = (file, tint, isAlpha = false) => {
+                        const ck = `${file}|${tint || ''}|${isAlpha ? 1 : 0}`;
+                        if (matCache.has(ck)) return matCache.get(ck);
                         const tex = mcLoader.load('/textures/block/' + file);
                         if (ctx.THREE.NearestFilter) { tex.magFilter = ctx.THREE.NearestFilter; tex.minFilter = ctx.THREE.NearestFilter; }
                         const opts = { map: tex };
                         if (tint) opts.color = tint;
                         if (isAlpha) { opts.transparent = true; opts.alphaTest = 0.2; }
-                        return new ctx.THREE.MeshLambertMaterial(opts);
+                        const m = new ctx.THREE.MeshLambertMaterial(opts);
+                        matCache.set(ck, m);
+                        return m;
                     };
                     const applyMcBlockTex = (key, topFile, sideFile, botFile, tintTop, tintSide, isAlpha = false) => {
                         const def = ctx.BLOCK_TYPES[key];
                         if (!def || !def.materials) return;
+                        const sFile = sideFile || topFile;
+                        const bFile = botFile || topFile;
                         const topM = loadMcMat(topFile, tintTop, isAlpha);
-                        const sideM = loadMcMat(sideFile || topFile, tintSide, isAlpha);
-                        const botM = loadMcMat(botFile || topFile, null, isAlpha);
+                        const sideM = loadMcMat(sFile, sideFile ? tintSide : tintTop, isAlpha);
+                        const botM = loadMcMat(bFile, botFile ? null : tintTop, isAlpha);
                         def.materials = [sideM, sideM, topM, botM, sideM, sideM];
-                        def.icon = '/textures/block/' + (sideFile || topFile);
+                        const iconUrl = '/textures/block/' + (sideFile || topFile);
+                        def.icon = iconUrl;
+
+                        // Обновляем материалы и иконки у производных полублоков и ступенек
+                        const slabDef = ctx.BLOCK_TYPES[`${key}_slab`];
+                        const stairsDef = ctx.BLOCK_TYPES[`${key}_stairs`];
+                        if (slabDef) slabDef.materials = def.materials;
+                        if (stairsDef) stairsDef.materials = def.materials;
+                        if (slabDef || stairsDef) {
+                            const img = new Image();
+                            img.onload = () => {
+                                const makeCanvasIcon = (shape) => {
+                                    const c = document.createElement('canvas');
+                                    c.width = 32;
+                                    c.height = 32;
+                                    const g = c.getContext('2d');
+                                    g.imageSmoothingEnabled = false;
+                                    g.save();
+                                    g.beginPath();
+                                    if (shape === 'slab') {
+                                        g.rect(2, 16, 28, 14);
+                                    } else {
+                                        g.moveTo(2, 16);
+                                        g.lineTo(16, 16);
+                                        g.lineTo(16, 2);
+                                        g.lineTo(30, 2);
+                                        g.lineTo(30, 30);
+                                        g.lineTo(2, 30);
+                                        g.closePath();
+                                    }
+                                    g.clip();
+                                    g.drawImage(img, 2, 2, 28, 28);
+                                    if (tintSide || tintTop) {
+                                        g.globalCompositeOperation = 'multiply';
+                                        g.fillStyle = tintSide || tintTop;
+                                        g.fillRect(2, 2, 28, 28);
+                                        g.globalCompositeOperation = 'source-over';
+                                    }
+                                    g.restore();
+                                    g.strokeStyle = 'rgba(255,255,255,0.55)';
+                                    g.lineWidth = 1.5;
+                                    g.stroke();
+                                    return c.toDataURL();
+                                };
+                                if (slabDef) slabDef.icon = makeCanvasIcon('slab');
+                                if (stairsDef) stairsDef.icon = makeCanvasIcon('stairs');
+                                if (typeof ctx.renderHotbar === 'function') ctx.renderHotbar();
+                            };
+                            img.src = iconUrl;
+                        }
                     };
                     applyMcBlockTex('grass', 'grass_block_top.png', 'grass_block_side.png', 'dirt.png', '#5cb85c');
                     applyMcBlockTex('sakura_grass', 'grass_block_top.png', 'grass_block_side.png', 'dirt.png', '#f472b6', '#f9a8d4');
@@ -597,6 +972,15 @@ export class BlockRegistry {
                     applyMcBlockTex('tnt', 'tnt_top.png', 'tnt_side.png', 'tnt_bottom.png');
                     applyMcBlockTex('white_concrete', 'white_concrete.png');
                     applyMcBlockTex('black_concrete', 'black_concrete.png');
+                    applyMcBlockTex('bedrock', 'bedrock.png');
+                    applyMcBlockTex('gold_ore', 'gold_ore.png');
+                    applyMcBlockTex('grow_soil', 'farmland.png', 'dirt.png', 'dirt.png');
+                    applyMcBlockTex('wet_grow_soil', 'farmland_moist.png', 'dirt.png', 'dirt.png');
+                    applyMcBlockTex('grow_lamp', 'redstone_lamp_on.png', 'redstone_lamp_on.png', 'redstone_lamp_on.png', '#f0abfc', '#f0abfc');
+                    applyMcBlockTex('pink', 'pink_concrete.png');
+                    applyMcBlockTex('neon_pink', 'pink_concrete.png', 'pink_concrete.png', 'pink_concrete.png', '#f472b6', '#f472b6');
+                    applyMcBlockTex('neon_cyan', 'cyan_concrete.png', 'cyan_concrete.png', 'cyan_concrete.png', '#22d3ee', '#22d3ee');
+                    applyMcBlockTex('jukebox', 'jukebox_top.png', 'jukebox_side.png', 'jukebox_side.png');
                 }
                 ctx.activeSlot = 0;
 

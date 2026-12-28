@@ -58,8 +58,9 @@ function resetBossIfNoParticipants() {
   b.state = 'roam';
   b.hp = 300;
   b.phase = 1;
-  b.x = 24; b.y = 3.5; b.z = -22;
-  b.bkSpawned = false;
+  b.x = typeof b.bkX === 'number' ? b.bkX : 24;
+  b.y = typeof b.bkY === 'number' ? b.bkY : 3.5;
+  b.z = typeof b.bkZ === 'number' ? b.bkZ : -22;
   b.jumping = false;
   b.laserCharge = 0;
   b.laserCd = 0;

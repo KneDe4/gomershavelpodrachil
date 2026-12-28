@@ -1,0 +1,2016 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>my-project — Интерактивная архитектура</title>
+  <style>
+    /* ==========================================================================
+       1. CSS-переменные: светлая (пастельная) и тёмная (#0f1117) темы
+       ========================================================================== */
+    :root {
+      --font-mono: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, "Courier New", monospace;
+      --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+      --accent-purple: #7c3aed;
+      --accent-cyan: #22d3ee;
+      --accent-green: #10b981;
+
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --transition-fast: 160ms cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Цвета подсветки синтаксиса (панель кода всегда тёмная и контрастная) */
+      --syn-comment: #6272a4;
+      --syn-keyword: #c084fc;
+      --syn-string: #34d399;
+      --syn-number: #fb923c;
+      --syn-func: #22d3ee;
+      --syn-type: #fbbf24;
+      --syn-operator: #f472b6;
+      --syn-tag: #f472b6;
+      --syn-attr: #a78bfa;
+      --syn-prop: #7dd3fc;
+    }
+
+    html[data-theme="light"] {
+      --bg-app: #ede9fe;
+      --bg-canvas: #faf9ff;
+      --dot-color: rgba(124, 58, 237, 0.14);
+      --bg-panel: #ffffff;
+      --bg-card: #ffffff;
+      --bg-card-hover: #f8fafc;
+      --bg-code: #0f1117;
+      --bg-code-gutter: #0b0d12;
+      --bg-pill: #f1f5f9;
+
+      --border-subtle: rgba(15, 23, 42, 0.10);
+      --border-strong: rgba(124, 58, 237, 0.45);
+
+      --text-primary: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --edge-stroke: #8b8fa8;
+      --edge-active: #7c3aed;
+      --edge-label-bg: rgba(250, 249, 255, 0.94);
+
+      --shadow-card: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-panel: 0 12px 32px rgba(15, 23, 42, 0.10);
+
+      /* Пастельные контейнеры подсистем */
+      --grp-blue-bg: rgba(219, 234, 254, 0.65);
+      --grp-blue-bd: rgba(96, 165, 250, 0.45);
+      --grp-amber-bg: rgba(254, 243, 199, 0.65);
+      --grp-amber-bd: rgba(245, 158, 11, 0.42);
+      --grp-pink-bg: rgba(252, 231, 243, 0.68);
+      --grp-pink-bd: rgba(244, 114, 182, 0.42);
+      --grp-green-bg: rgba(209, 250, 229, 0.62);
+      --grp-green-bd: rgba(52, 211, 153, 0.45);
+      --grp-purple-bg: rgba(237, 233, 254, 0.70);
+      --grp-purple-bd: rgba(139, 92, 246, 0.42);
+    }
+
+    html[data-theme="dark"] {
+      --bg-app: #0f1117;
+      --bg-canvas: #0f1117;
+      --dot-color: rgba(255, 255, 255, 0.08);
+      --bg-panel: #151822;
+      --bg-card: #1b1f2d;
+      --bg-card-hover: #22273a;
+      --bg-code: #0c0e14;
+      --bg-code-gutter: #0a0c11;
+      --bg-pill: #1e2333;
+
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(34, 211, 238, 0.55);
+
+      --text-primary: #e6edf3;
+      --text-secondary: #9aa4b8;
+      --text-muted: #647087;
+
+      --edge-stroke: #647087;
+      --edge-active: #22d3ee;
+      --edge-label-bg: rgba(15, 17, 23, 0.94);
+
+      --shadow-card: 0 6px 18px rgba(0, 0, 0, 0.42);
+      --shadow-panel: 0 14px 36px rgba(0, 0, 0, 0.52);
+
+      --grp-blue-bg: rgba(56, 189, 248, 0.08);
+      --grp-blue-bd: rgba(56, 189, 248, 0.28);
+      --grp-amber-bg: rgba(251, 191, 36, 0.08);
+      --grp-amber-bd: rgba(251, 191, 36, 0.28);
+      --grp-pink-bg: rgba(244, 114, 182, 0.08);
+      --grp-pink-bd: rgba(244, 114, 182, 0.28);
+      --grp-green-bg: rgba(52, 211, 153, 0.08);
+      --grp-green-bd: rgba(52, 211, 153, 0.28);
+      --grp-purple-bg: rgba(124, 58, 237, 0.11);
+      --grp-purple-bd: rgba(124, 58, 237, 0.34);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* ==========================================================================
+       2. Каркас приложения и верхняя панель
+       ========================================================================== */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 12px;
+      gap: 12px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-panel);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-variant-ligatures: none;
+    }
+
+    .brand-title span {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input {
+      width: 210px;
+      padding: 6px 10px 6px 28px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-pill);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-ligatures: none;
+      outline: none;
+      transition: border-color var(--transition-fast);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent-purple);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 8px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: flex;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      color: var(--text-secondary);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      user-select: none;
+    }
+
+    .btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-card-hover);
+    }
+
+    .btn-primary {
+      background: var(--accent-purple);
+      border-color: var(--accent-purple);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #6d28d9;
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       3. Рабочая область: Холст диаграммы (слева) + Инспектор (справа)
+       ========================================================================== */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr minmax(380px, 470px);
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .workspace.inspector-collapsed {
+      grid-template-columns: 1fr 0px;
+      gap: 0;
+    }
+
+    .workspace.inspector-collapsed .inspector-panel {
+      opacity: 0;
+      pointer-events: none;
+      border: none;
+      padding: 0;
+    }
+
+    /* Холст диаграммы */
+    .canvas-panel {
+      position: relative;
+      background-color: var(--bg-canvas);
+      background-image: radial-gradient(var(--dot-color) 1.25px, transparent 1.25px);
+      background-size: 20px 20px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-panel);
+      overflow: hidden;
+      cursor: grab;
+      user-select: none;
+    }
+
+    .canvas-panel.is-panning {
+      cursor: grabbing;
+    }
+
+    /* Плавающие контролы зума как на скриншоте */
+    .zoom-toolbar {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .zoom-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+    }
+
+    .zoom-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      padding: 6px 10px;
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--transition-fast);
+    }
+
+    .zoom-btn:hover {
+      background: var(--bg-pill);
+    }
+
+    .zoom-val {
+      padding: 0 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-width: 44px;
+      text-align: center;
+      font-variant-ligatures: none;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      z-index: 15;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      box-shadow: var(--shadow-card);
+      pointer-events: none;
+    }
+
+    /* Сцена графа, которую можно масштабировать и двигать */
+    .diagram-stage {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1160px;
+      height: 1120px;
+      transform-origin: 0 0;
+    }
+
+    .edges-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .edge-path {
+      fill: none;
+      stroke: var(--edge-stroke);
+      stroke-width: 1.6;
+      transition: stroke 150ms ease, stroke-width 150ms ease, opacity 150ms ease;
+    }
+
+    .edge-path.is-dashed {
+      stroke-dasharray: 5 4;
+    }
+
+    .edge-path.is-highlighted {
+      stroke: var(--edge-active);
+      stroke-width: 2.4;
+    }
+
+    .edge-path.is-dimmed {
+      opacity: 0.22;
+    }
+
+    .edge-label-pill {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--edge-label-bg);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-variant-ligatures: none;
+      white-space: pre;
+      pointer-events: none;
+      transition: opacity 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .edge-label-pill.is-highlighted {
+      color: var(--edge-active);
+      border-color: var(--edge-active);
+      font-weight: 600;
+    }
+
+    .edge-label-pill.is-dimmed {
+      opacity: 0.22;
+    }
+
+    /* Контейнеры подсистем (группы) */
+    .diagram-group {
+      position: absolute;
+      border-radius: var(--radius-lg);
+      border: 1.5px solid var(--grp-blue-bd);
+      background: var(--grp-blue-bg);
+      padding: 12px 14px;
+      transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+    }
+
+    .diagram-group[data-color="blue"] { background: var(--grp-blue-bg); border-color: var(--grp-blue-bd); }
+    .diagram-group[data-color="amber"] { background: var(--grp-amber-bg); border-color: var(--grp-amber-bd); }
+    .diagram-group[data-color="pink"] { background: var(--grp-pink-bg); border-color: var(--grp-pink-bd); }
+    .diagram-group[data-color="green"] { background: var(--grp-green-bg); border-color: var(--grp-green-bd); }
+    .diagram-group[data-color="purple"] { background: var(--grp-purple-bg); border-color: var(--grp-purple-bd); }
+
+    .diagram-group.is-selected {
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.25);
+      border-color: var(--accent-purple);
+    }
+
+    .group-title-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      padding: 2px 6px;
+      margin: -2px 0 0 -4px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color var(--transition-fast), color var(--transition-fast);
+    }
+
+    .group-title-btn:hover {
+      background: rgba(124, 58, 237, 0.12);
+      color: var(--text-primary);
+    }
+
+    /* Карточки узлов (файлы / модули / точка входа) */
+    .diagram-node {
+      position: absolute;
+      min-width: 162px;
+      padding: 10px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      transition:
+        transform 140ms ease,
+        box-shadow 140ms ease,
+        border-color 140ms ease,
+        opacity 140ms ease;
+    }
+
+    .diagram-node.is-pill {
+      border-radius: 999px;
+      text-align: center;
+      min-width: 130px;
+      padding: 12px 18px;
+    }
+
+    .diagram-node:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
+    }
+
+    .diagram-node.is-selected {
+      border-color: var(--accent-purple);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.24), var(--shadow-card);
+    }
+
+    .diagram-node.is-search-hit {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.28), var(--shadow-card);
+    }
+
+    .diagram-node.is-dimmed {
+      opacity: 0.28;
+    }
+
+    .node-title {
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.3;
+      margin-bottom: 3px;
+    }
+
+    .node-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-ligatures: none;
+      white-space: pre;
+    }
+
+    /* ==========================================================================
+       4. Правая панель: инспектор файла / сводка папки
+       ========================================================================== */
+    .inspector-panel {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-panel);
+      min-height: 0;
+      overflow: hidden;
+      transition: opacity 180ms ease;
+    }
+
+    .inspector-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 3px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-ligatures: none;
+      color: var(--text-secondary);
+      min-width: 0;
+    }
+
+    .crumb-item {
+      padding: 2px 5px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: pre;
+    }
+
+    .crumb-item:hover {
+      background: var(--bg-pill);
+      color: var(--text-primary);
+    }
+
+    .crumb-item.is-current {
+      color: var(--accent-purple);
+      font-weight: 600;
+      cursor: default;
+    }
+
+    html[data-theme="dark"] .crumb-item.is-current {
+      color: var(--accent-cyan);
+    }
+
+    .crumb-sep {
+      color: var(--text-muted);
+    }
+
+    .inspector-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lang-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      white-space: pre;
+    }
+
+    .btn-copy.is-copied {
+      color: var(--accent-green);
+      border-color: var(--accent-green);
+    }
+
+    .inspector-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Просмотр кода с номерами строк */
+    .code-scroll {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: flex-start;
+      background: var(--bg-code);
+      color: #e6edf3;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      font-variant-ligatures: none;
+      tab-size: 2;
+    }
+
+    .line-numbers {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      margin: 0;
+      padding: 14px 12px 14px 14px;
+      min-width: 48px;
+      text-align: right;
+      color: #647087;
+      background: var(--bg-code-gutter);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      user-select: none;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      font-variant-ligatures: none;
+      white-space: pre;
+      tab-size: 2;
+      flex-shrink: 0;
+    }
+
+    .code-pre {
+      margin: 0;
+      padding: 14px 18px;
+      flex: 1;
+      min-width: max-content;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      font-variant-ligatures: none;
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    .code-pre code {
+      font-family: var(--font-mono);
+      font-variant-ligatures: none;
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    /* Токены подсветки */
+    .tok-comment { color: var(--syn-comment); font-style: italic; }
+    .tok-keyword { color: var(--syn-keyword); font-weight: 500; }
+    .tok-string { color: var(--syn-string); }
+    .tok-number { color: var(--syn-number); }
+    .tok-func { color: var(--syn-func); }
+    .tok-type { color: var(--syn-type); }
+    .tok-operator { color: var(--syn-operator); }
+    .tok-tag { color: var(--syn-tag); }
+    .tok-attr { color: var(--syn-attr); }
+    .tok-prop { color: var(--syn-prop); }
+    .tok-heading { color: var(--accent-cyan); font-weight: 700; }
+    .tok-bold { color: var(--syn-type); font-weight: 700; }
+    .tok-inline-code { color: var(--syn-string); background: rgba(52, 211, 153, 0.12); border-radius: 3px; }
+
+    /* Сводка папки и дерево связей */
+    .folder-summary {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-variant-ligatures: none;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .stat-card {
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+    }
+
+    .stat-label {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent-purple);
+      margin-top: 2px;
+    }
+
+    html[data-theme="dark"] .stat-value {
+      color: var(--accent-cyan);
+    }
+
+    .summary-section {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-primary);
+    }
+
+    .summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color var(--transition-fast);
+    }
+
+    .summary-row:hover {
+      border-color: var(--border-strong);
+    }
+
+    .dep-group {
+      background: var(--bg-pill);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .dep-target {
+      color: var(--accent-purple);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    html[data-theme="dark"] .dep-target {
+      color: var(--accent-cyan);
+    }
+
+    .dep-importer {
+      padding-left: 6px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: pre-wrap;
+    }
+
+    .dep-importer:hover {
+      color: var(--text-primary);
+    }
+
+    @media (max-width: 960px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(340px, 50vh) 1fr;
+      }
+      .workspace.inspector-collapsed {
+        grid-template-rows: 1fr 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Верхняя шапка -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-title"><span>pulse-ui /</span> my-project</div>
+        <span class="lang-pill" id="globalStatsPill"></span>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+          </span>
+          <input id="searchInput" class="search-input" type="text" placeholder="Найти узел / файл..." autocomplete="off" />
+        </div>
+        <button id="themeToggleBtn" class="btn" type="button">Тёмная тема</button>
+        <button id="toggleInspectorBtn" class="btn btn-primary" type="button">Скрыть код</button>
+      </div>
+    </header>
+
+    <!-- Рабочая область -->
+    <main id="workspace" class="workspace">
+      <!-- Интерактивный холст схемы -->
+      <section id="canvasPanel" class="canvas-panel" aria-label="Схема архитектуры проекта">
+        <div class="zoom-toolbar">
+          <div class="zoom-group">
+            <button id="zoomOutBtn" class="zoom-btn" type="button" title="Уменьшить">−</button>
+            <span id="zoomPercent" class="zoom-val">100%</span>
+            <button id="zoomInBtn" class="zoom-btn" type="button" title="Увеличить">+</button>
+          </div>
+          <div class="zoom-group">
+            <button id="fitBtn" class="zoom-btn" type="button">Fit</button>
+            <button id="resetZoomBtn" class="zoom-btn" type="button">100%</button>
+          </div>
+        </div>
+
+        <div id="diagramStage" class="diagram-stage">
+          <svg id="edgesLayer" class="edges-layer">
+            <defs>
+              <marker id="arrowDefault" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--edge-stroke)"></path>
+              </marker>
+              <marker id="arrowActive" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="var(--edge-active)"></path>
+              </marker>
+            </defs>
+          </svg>
+        </div>
+
+        <div class="canvas-hint">Перетаскивайте холст или карточки · Колесо мыши — зум · Клик — код / связи</div>
+      </section>
+
+      <!-- Правая панель инспектора -->
+      <aside class="inspector-panel" aria-label="Инспектор кода">
+        <div class="inspector-header">
+          <nav id="breadcrumb" class="breadcrumb"></nav>
+          <div id="inspectorActions" class="inspector-actions"></div>
+        </div>
+        <div id="inspectorBody" class="inspector-body"></div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    "use strict";
+
+    /* ==========================================================================
+       1. Дерево файлов проекта (19 файлов с реальным кодом)
+       ========================================================================== */
+    const PROJECT_TREE = {
+      name: "my-project",
+      type: "folder",
+      children: [
+        {
+          name: "public",
+          type: "folder",
+          children: [
+            {
+              name: "manifest.json",
+              type: "file",
+              language: "json",
+              content: `{
+  "name": "PulseUI Taskboard",
+  "short_name": "PulseUI",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1117",
+  "theme_color": "#7c3aed"
+}`
+            },
+            {
+              name: "offline.html",
+              type: "file",
+              language: "html",
+              content: `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>PulseUI — Офлайн</title>
+</head>
+<body>
+  <main class="offline-card">
+    <h1>Нет подключения к сети</h1>
+    <p>Локальные задачи сохранены в браузере.</p>
+  </main>
+</body>
+</html>`
+            }
+          ]
+        },
+        {
+          name: "src",
+          type: "folder",
+          children: [
+            {
+              name: "components",
+              type: "folder",
+              children: [
+                {
+                  name: "Button.jsx",
+                  type: "file",
+                  language: "js",
+                  content: `import React from "react";
+
+export function Button({
+  children,
+  variant = "primary",
+  size = "md",
+  disabled = false,
+  onClick,
+  type = "button",
+}) {
+  const classes = ["ui-btn", \`ui-btn--\${variant}\`, \`ui-btn--\${size}\`].join(" ");
+  return (
+    <button type={type} className={classes} disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
+}`
+                },
+                {
+                  name: "Card.jsx",
+                  type: "file",
+                  language: "js",
+                  content: `import React from "react";
+
+export function Card({ title, subtitle, action, children }) {
+  return (
+    <section className="ui-card">
+      {(title || action) && (
+        <header className="ui-card__header">
+          <div>
+            {title && <h2 className="ui-card__title">{title}</h2>}
+            {subtitle && <p className="ui-card__subtitle">{subtitle}</p>}
+          </div>
+          {action && <div className="ui-card__action">{action}</div>}
+        </header>
+      )}
+      <div className="ui-card__body">{children}</div>
+    </section>
+  );
+}`
+                },
+                {
+                  name: "Header.jsx",
+                  type: "file",
+                  language: "js",
+                  content: `import React from "react";
+import { Button } from "./Button";
+import { formatRelativeCount } from "../utils/formatters";
+
+export function Header({ totalTasks, onResetDemo, onCreateSample }) {
+  return (
+    <header className="app-header">
+      <div>
+        <h1>PulseUI Workspace</h1>
+        <p>{formatRelativeCount(totalTasks, "задача", "задачи", "задач")}</p>
+      </div>
+      <div className="app-header__controls">
+        <Button variant="ghost" onClick={onResetDemo}>Сбросить</Button>
+        <Button variant="primary" onClick={onCreateSample}>+ Новая задача</Button>
+      </div>
+    </header>
+  );
+}`
+                },
+                {
+                  name: "StatsPanel.jsx",
+                  type: "file",
+                  language: "js",
+                  content: `import React from "react";
+import { Card } from "./Card";
+import { formatPercent } from "../utils/formatters";
+
+export function StatsPanel({ tasks }) {
+  const total = tasks.length;
+  const completed = tasks.filter((item) => item.done).length;
+  const progress = total === 0 ? 0 : (completed / total) * 100;
+
+  return (
+    <Card title="Сводка прогресса" subtitle="Актуальная статистика">
+      <div className="stats-grid">
+        <div>Выполнено: <strong>{completed} / {total}</strong></div>
+        <div>Прогресс: <strong>{formatPercent(progress)}</strong></div>
+      </div>
+    </Card>
+  );
+}`
+                },
+                {
+                  name: "TaskList.jsx",
+                  type: "file",
+                  language: "js",
+                  content: `import React from "react";
+import { Card } from "./Card";
+import { Button } from "./Button";
+import { formatDate } from "../utils/formatters";
+
+export function TaskList({ tasks, onToggle, onRemove }) {
+  if (tasks.length === 0) {
+    return <Card title="Список задач"><p>Задач пока нет.</p></Card>;
+  }
+
+  return (
+    <Card title="Активные задачи">
+      <ul className="task-list">
+        {tasks.map((task) => (
+          <li key={task.id} className={task.done ? "is-done" : ""}>
+            <label>
+              <input type="checkbox" checked={task.done} onChange={() => onToggle(task.id)} />
+              <span>{task.title}</span>
+            </label>
+            <time>{formatDate(task.createdAt)}</time>
+            <Button variant="danger" size="sm" onClick={() => onRemove(task.id)}>Удалить</Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}`
+                }
+              ]
+            },
+            {
+              name: "hooks",
+              type: "folder",
+              children: [
+                {
+                  name: "useTasks.js",
+                  type: "file",
+                  language: "js",
+                  content: `import { useState, useEffect, useCallback } from "react";
+import { loadFromStorage, saveToStorage } from "../utils/storage";
+import { fetchInitialTasks } from "../utils/api";
+
+const STORAGE_KEY = "pulse_ui_tasks_v1";
+
+export function useTasks() {
+  const [tasks, setTasks] = useState(() => loadFromStorage(STORAGE_KEY, []));
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    saveToStorage(STORAGE_KEY, tasks);
+  }, [tasks]);
+
+  useEffect(() => {
+    if (tasks.length > 0) return;
+    setLoading(true);
+    fetchInitialTasks()
+      .then((seed) => setTasks(seed))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const toggleTask = useCallback((id) => {
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  }, []);
+
+  const addTask = useCallback((title, priority = "medium") => {
+    setTasks((prev) => [{ id: Date.now(), title, priority, done: false, createdAt: new Date().toISOString() }, ...prev]);
+  }, []);
+
+  const removeTask = useCallback((id) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const resetDemo = useCallback(async () => {
+    setTasks(await fetchInitialTasks());
+  }, []);
+
+  return { tasks, loading, toggleTask, addTask, removeTask, resetDemo };
+}`
+                }
+              ]
+            },
+            {
+              name: "styles",
+              type: "folder",
+              children: [
+                {
+                  name: "tokens.css",
+                  type: "file",
+                  language: "css",
+                  content: `:root {
+  --surface-bg: #0f1117;
+  --surface-card: #181c28;
+  --brand-violet: #7c3aed;
+  --brand-cyan: #22d3ee;
+  --text-main: #f1f5f9;
+}`
+                },
+                {
+                  name: "global.css",
+                  type: "file",
+                  language: "css",
+                  content: `@import "./tokens.css";
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--surface-bg);
+  color: var(--text-main);
+}
+
+.ui-card {
+  background: var(--surface-card);
+  border-radius: 12px;
+  padding: 16px;
+}`
+                }
+              ]
+            },
+            {
+              name: "utils",
+              type: "folder",
+              children: [
+                {
+                  name: "api.js",
+                  type: "file",
+                  language: "js",
+                  content: `export async function fetchInitialTasks() {
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  return [
+    { id: 101, title: "Настроить дизайн-токены", priority: "high", done: true, createdAt: "2026-12-20T10:00:00Z" },
+    { id: 102, title: "Собрать интерактивную схему", priority: "high", done: false, createdAt: "2026-12-22T14:30:00Z" },
+    { id: 103, title: "Покрыть утилиты тестами", priority: "medium", done: false, createdAt: "2026-12-25T09:15:00Z" }
+  ];
+}`
+                },
+                {
+                  name: "formatters.js",
+                  type: "file",
+                  language: "js",
+                  content: `export function formatDate(isoString) {
+  return new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "short" }).format(new Date(isoString));
+}
+
+export function formatPercent(value) {
+  return \`\${Math.max(0, Math.min(100, Math.round(value)))}%\`;
+}
+
+export function formatRelativeCount(count, one, few, many) {
+  const m10 = count % 10, m100 = count % 100;
+  if (m10 === 1 && m100 !== 11) return \`\${count} \${one}\`;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return \`\${count} \${few}\`;
+  return \`\${count} \${many}\`;
+}`
+                },
+                {
+                  name: "storage.js",
+                  type: "file",
+                  language: "js",
+                  content: `export function loadFromStorage(key, fallback) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (err) {
+    return fallback;
+  }
+}
+
+export function saveToStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch (err) {
+    console.warn(err);
+  }
+}`
+                }
+              ]
+            },
+            {
+              name: "App.jsx",
+              type: "file",
+              language: "js",
+              content: `import React from "react";
+import { Header } from "./components/Header";
+import { StatsPanel } from "./components/StatsPanel";
+import { TaskList } from "./components/TaskList";
+import { useTasks } from "./hooks/useTasks";
+
+export default function App() {
+  const { tasks, loading, toggleTask, addTask, removeTask, resetDemo } = useTasks();
+
+  const handleCreateSample = () => addTask(\`Проверить модуль #\${tasks.length + 1}\`, "medium");
+
+  return (
+    <div className="layout">
+      <Header totalTasks={tasks.length} onResetDemo={resetDemo} onCreateSample={handleCreateSample} />
+      <main className="layout__grid">
+        <StatsPanel tasks={tasks} />
+        {loading ? <p>Загрузка...</p> : <TaskList tasks={tasks} onToggle={toggleTask} onRemove={removeTask} />}
+      </main>
+    </div>
+  );
+}`
+            },
+            {
+              name: "main.jsx",
+              type: "file",
+              language: "js",
+              content: `import React from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App";
+import "./styles/global.css";
+
+createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);`
+            }
+          ]
+        },
+        {
+          name: "index.html",
+          type: "file",
+          language: "html",
+          content: `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>PulseUI — React + Vite</title>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"><\/script>
+</body>
+</html>`
+        },
+        {
+          name: "package.json",
+          type: "file",
+          language: "json",
+          content: `{
+  "name": "my-project",
+  "version": "1.2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.0",
+    "vite": "^5.4.0"
+  }
+}`
+        },
+        {
+          name: "README.md",
+          type: "file",
+          language: "md",
+          content: `# PulseUI (my-project)
+
+React + Vite приложение для управления задачами.
+
+## Скрипты
+- \`npm run dev\` — запуск dev-сервера
+- \`npm run build\` — сборка проекта`
+        },
+        {
+          name: "vite.config.js",
+          type: "file",
+          language: "js",
+          content: `import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({
+  plugins: [react()],
+  server: { port: 5173, open: true }
+});`
+        }
+      ]
+    };
+
+    /* ==========================================================================
+       2. Описание визуальной схемы: группы, узлы (карточки) и связи (стрелки)
+       ========================================================================== */
+    const DIAGRAM_GROUPS = [
+      { id: "grp-entry", title: "ENTRY & BUILD CONFIG", color: "purple", folderPath: "my-project", x: 300, y: 24, w: 560, h: 205 },
+      { id: "grp-ui", title: "CLIENT INTERFACE · COMPONENTS/", color: "blue", folderPath: "my-project/src/components", x: 110, y: 278, w: 690, h: 255 },
+      { id: "grp-hooks", title: "STATE & HOOKS", color: "amber", folderPath: "my-project/src/hooks", x: 830, y: 278, w: 260, h: 155 },
+      { id: "grp-utils", title: "UTILITIES & DATA LAYER", color: "green", folderPath: "my-project/src/utils", x: 220, y: 590, w: 640, h: 165 },
+      { id: "grp-styles", title: "STYLES & PUBLIC ASSETS", color: "pink", folderPath: "my-project/src/styles", x: 110, y: 815, w: 860, h: 165 },
+    ];
+
+    const DIAGRAM_NODES = [
+      // Группа ENTRY & BUILD
+      { id: "n-index-html", title: "HTML Entry", sub: "index.html", filePath: "my-project/index.html", x: 330, y: 68, isPill: true },
+      { id: "n-vite", title: "Vite Config", sub: "vite.config.js", filePath: "my-project/vite.config.js", x: 520, y: 68 },
+      { id: "n-pkg", title: "Dependencies", sub: "package.json", filePath: "my-project/package.json", x: 705, y: 68 },
+      { id: "n-main", title: "React Bootstrap", sub: "src/main.jsx", filePath: "my-project/src/main.jsx", x: 325, y: 150 },
+      { id: "n-app", title: "Root Application", sub: "src/App.jsx", filePath: "my-project/src/App.jsx", x: 535, y: 150 },
+      { id: "n-readme", title: "Documentation", sub: "README.md", filePath: "my-project/README.md", x: 720, y: 150 },
+
+      // Группа UI COMPONENTS
+      { id: "n-header", title: "Workspace Header", sub: "Header.jsx", filePath: "my-project/src/components/Header.jsx", x: 140, y: 326 },
+      { id: "n-stats", title: "Progress Stats", sub: "StatsPanel.jsx", filePath: "my-project/src/components/StatsPanel.jsx", x: 365, y: 326 },
+      { id: "n-tasks", title: "Task List", sub: "TaskList.jsx", filePath: "my-project/src/components/TaskList.jsx", x: 590, y: 326 },
+      { id: "n-button", title: "UI Button", sub: "Button.jsx", filePath: "my-project/src/components/Button.jsx", x: 245, y: 440 },
+      { id: "n-card", title: "UI Card", sub: "Card.jsx", filePath: "my-project/src/components/Card.jsx", x: 485, y: 440 },
+
+      // Группа HOOKS
+      { id: "n-usetasks", title: "Tasks Store Hook", sub: "hooks/useTasks.js", filePath: "my-project/src/hooks/useTasks.js", x: 855, y: 336 },
+
+      // Группа UTILS
+      { id: "n-formatters", title: "Formatters", sub: "utils/formatters.js", filePath: "my-project/src/utils/formatters.js", x: 245, y: 650 },
+      { id: "n-storage", title: "LocalStorage", sub: "utils/storage.js", filePath: "my-project/src/utils/storage.js", x: 465, y: 650 },
+      { id: "n-api", title: "Mock API", sub: "utils/api.js", filePath: "my-project/src/utils/api.js", x: 675, y: 650 },
+
+      // Группа STYLES & PUBLIC
+      { id: "n-global-css", title: "Global Styles", sub: "styles/global.css", filePath: "my-project/src/styles/global.css", x: 140, y: 878 },
+      { id: "n-tokens-css", title: "Design Tokens", sub: "styles/tokens.css", filePath: "my-project/src/styles/tokens.css", x: 350, y: 878 },
+      { id: "n-manifest", title: "PWA Manifest", sub: "public/manifest.json", filePath: "my-project/public/manifest.json", x: 570, y: 878 },
+      { id: "n-offline", title: "Offline Fallback", sub: "public/offline.html", filePath: "my-project/public/offline.html", x: 780, y: 878 },
+    ];
+
+    const DIAGRAM_EDGES = [
+      { from: "n-index-html", to: "n-main", label: "mounts", dashed: false },
+      { from: "n-index-html", to: "n-manifest", label: "links manifest", dashed: true },
+      { from: "n-main", to: "n-app", label: "renders", dashed: false },
+      { from: "n-main", to: "n-global-css", label: "imports CSS", dashed: true },
+      { from: "n-app", to: "n-header", label: "renders", dashed: false },
+      { from: "n-app", to: "n-stats", label: "renders", dashed: false },
+      { from: "n-app", to: "n-tasks", label: "renders", dashed: false },
+      { from: "n-app", to: "n-usetasks", label: "uses state", dashed: false },
+      { from: "n-header", to: "n-button", label: "uses", dashed: false },
+      { from: "n-tasks", to: "n-button", label: "uses", dashed: false },
+      { from: "n-stats", to: "n-card", label: "wraps", dashed: false },
+      { from: "n-tasks", to: "n-card", label: "wraps", dashed: false },
+      { from: "n-header", to: "n-formatters", label: "formats count", dashed: true },
+      { from: "n-stats", to: "n-formatters", label: "formats %", dashed: true },
+      { from: "n-tasks", to: "n-formatters", label: "formats date", dashed: true },
+      { from: "n-usetasks", to: "n-storage", label: "persists", dashed: false },
+      { from: "n-usetasks", to: "n-api", label: "fetches seed", dashed: false },
+      { from: "n-global-css", to: "n-tokens-css", label: "@import", dashed: false },
+    ];
+
+    /* ==========================================================================
+       3. Индексация файлов и анализ импортов для сводки папок
+       ========================================================================== */
+    const nodeByPath = new Map();
+    const allFiles = [];
+
+    function indexTree(node, parentPath = "") {
+      const fullPath = parentPath ? `${parentPath}/${node.name}` : node.name;
+      node._path = fullPath;
+      nodeByPath.set(fullPath, node);
+      if (node.type === "file") {
+        node._lines = node.content.split("\n").length;
+        allFiles.push(node);
+      } else if (Array.isArray(node.children)) {
+        node.children.forEach((c) => indexTree(c, fullPath));
+      }
+    }
+    indexTree(PROJECT_TREE);
+
+    function resolveImportPath(fromFilePath, specifier) {
+      if (!specifier.startsWith(".") && !specifier.startsWith("/")) return null;
+      const rootName = PROJECT_TREE.name;
+      let parts;
+      if (specifier.startsWith("/")) {
+        parts = [rootName, ...specifier.slice(1).split("/").filter(Boolean)];
+      } else {
+        parts = fromFilePath.split("/").slice(0, -1);
+        for (const seg of specifier.split("/")) {
+          if (!seg || seg === ".") continue;
+          if (seg === "..") {
+            if (parts.length > 1) parts.pop();
+          } else {
+            parts.push(seg);
+          }
+        }
+      }
+      const base = parts.join("/");
+      for (const cand of [base, `${base}.js`, `${base}.jsx`, `${base}.css`, `${base}.json`, `${base}.html`]) {
+        const found = nodeByPath.get(cand);
+        if (found && found.type === "file") return cand;
+      }
+      return null;
+    }
+
+    const incomingDeps = new Map();
+    for (const file of allFiles) {
+      const patterns = [
+        /(?:import|export)\s+(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']/g,
+        /@import\s+["']([^"']+)["']/g,
+        /(?:src|href)=["']([^"']+)["']/g,
+      ];
+      for (const regex of patterns) {
+        for (const match of file.content.matchAll(regex)) {
+          const target = resolveImportPath(file._path, match[1]);
+          if (!target) continue;
+          if (!incomingDeps.has(target)) incomingDeps.set(target, []);
+          const list = incomingDeps.get(target);
+          if (!list.some((x) => x.importerPath === file._path && x.specifier === match[1])) {
+            list.push({ importerPath: file._path, specifier: match[1] });
+          }
+        }
+      }
+    }
+
+    /* ==========================================================================
+       4. Самописный Regex-подсветчик синтаксиса (js, json, css, html, md)
+       ========================================================================== */
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    const TOKEN_SPECS = {
+      js: [
+        { className: "tok-comment", pattern: String.raw`\/\/[^\n]*|\/\*[\s\S]*?\*\/` },
+        { className: "tok-string", pattern: String.raw`\`(?:\\[\s\S]|[^\\\`])*\`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'` },
+        { className: "tok-keyword", pattern: String.raw`\b(?:import|export|from|default|function|return|const|let|var|if|else|for|while|async|await|try|catch|new|true|false|null)\b` },
+        { className: "tok-type", pattern: String.raw`\b[A-Z][A-Za-z0-9_]*\b` },
+        { className: "tok-func", pattern: String.raw`\b[a-z_$][A-Za-z0-9_$]*(?=\s*\()` },
+        { className: "tok-number", pattern: String.raw`\b\d+(?:\.\d+)?\b` },
+        { className: "tok-operator", pattern: String.raw`=>|===|!==|==|!=|\.\.\.` },
+      ],
+      json: [
+        { className: "tok-prop", pattern: String.raw`"(?:\\.|[^"\\])*"(?=\s*:)` },
+        { className: "tok-string", pattern: String.raw`"(?:\\.|[^"\\])*"` },
+        { className: "tok-number", pattern: String.raw`-?\b\d+(?:\.\d+)?\b` },
+        { className: "tok-keyword", pattern: String.raw`\b(?:true|false|null)\b` },
+      ],
+      css: [
+        { className: "tok-comment", pattern: String.raw`\/\*[\s\S]*?\*\/` },
+        { className: "tok-keyword", pattern: String.raw`@[a-zA-Z-]+` },
+        { className: "tok-string", pattern: String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'` },
+        { className: "tok-prop", pattern: String.raw`(?:--[a-zA-Z0-9-]+|[a-z-]+)(?=\s*:)` },
+        { className: "tok-number", pattern: String.raw`#[0-9a-fA-F]{3,8}\b|\b\d+(?:\.\d+)?(?:px|rem|em|%|s|ms)?\b` },
+      ],
+      html: [
+        { className: "tok-comment", pattern: String.raw`<!--[\s\S]*?-->` },
+        { className: "tok-tag", pattern: String.raw`<\/?[a-zA-Z0-9-]+|\/?>` },
+        { className: "tok-attr", pattern: String.raw`\b[a-zA-Z-:]+(?==)` },
+        { className: "tok-string", pattern: String.raw`"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'` },
+      ],
+      md: [
+        { className: "tok-heading", pattern: String.raw`^#{1,6}\s+[^\n]*` },
+        { className: "tok-inline-code", pattern: String.raw`\`[^\`\n]+\`` },
+        { className: "tok-bold", pattern: String.raw`\*\*[^*\n]+\*\*` },
+      ],
+    };
+
+    function highlightCode(code, language) {
+      const specs = TOKEN_SPECS[language];
+      if (!specs) return escapeHtml(code);
+      const combined = new RegExp(specs.map((s, i) => `(?<t${i}>${s.pattern})`).join("|"), "gm");
+      let out = "";
+      let last = 0;
+      for (const m of code.matchAll(combined)) {
+        if (m[0].length === 0) continue;
+        if (m.index > last) out += escapeHtml(code.slice(last, m.index));
+        let cls = "";
+        for (let i = 0; i < specs.length; i++) {
+          if (m.groups[`t${i}`] !== undefined) {
+            cls = specs[i].className;
+            break;
+          }
+        }
+        const esc = escapeHtml(m[0]);
+        out += cls ? `<span class="${cls}">${esc}</span>` : esc;
+        last = m.index + m[0].length;
+      }
+      if (last < code.length) out += escapeHtml(code.slice(last));
+      return out;
+    }
+
+    /* ==========================================================================
+       5. Состояние и рендер диаграммы (зум, панорамирование, drag-and-drop)
+       ========================================================================== */
+    const canvasPanel = document.getElementById("canvasPanel");
+    const diagramStage = document.getElementById("diagramStage");
+    const edgesLayer = document.getElementById("edgesLayer");
+    const zoomPercentEl = document.getElementById("zoomPercent");
+
+    const state = {
+      selectedPath: "my-project/src/App.jsx",
+      selectedNodeId: "n-app",
+      hoveredNodeId: null,
+      searchQuery: "",
+      scale: 0.85,
+      panX: 30,
+      panY: 16,
+      inspectorOpen: true,
+    };
+
+    const nodeElements = new Map();
+    const edgeElements = [];
+
+    function applyTransform() {
+      diagramStage.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
+      zoomPercentEl.textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    function buildDiagram() {
+      // 1. Группы-контейнеры
+      for (const grp of DIAGRAM_GROUPS) {
+        const box = document.createElement("div");
+        box.className = "diagram-group";
+        box.dataset.color = grp.color;
+        box.dataset.folderPath = grp.folderPath;
+        box.style.left = `${grp.x}px`;
+        box.style.top = `${grp.y}px`;
+        box.style.width = `${grp.w}px`;
+        box.style.height = `${grp.h}px`;
+
+        const titleBtn = document.createElement("button");
+        titleBtn.type = "button";
+        titleBtn.className = "group-title-btn";
+        titleBtn.textContent = grp.title;
+        titleBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectPath(grp.folderPath, null);
+        });
+
+        box.appendChild(titleBtn);
+        diagramStage.appendChild(box);
+      }
+
+      // 2. Карточки узлов
+      for (const node of DIAGRAM_NODES) {
+        const el = document.createElement("div");
+        el.className = `diagram-node${node.isPill ? " is-pill" : ""}`;
+        el.style.left = `${node.x}px`;
+        el.style.top = `${node.y}px`;
+        el.innerHTML = `
+          <div class="node-title">${escapeHtml(node.title)}</div>
+          <div class="node-sub">${escapeHtml(node.sub)}</div>
+        `;
+
+        // Перетаскивание отдельной карточки + клик
+        el.addEventListener("pointerdown", (e) => {
+          if (e.button !== 0) return;
+          e.stopPropagation();
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const origX = node.x;
+          const origY = node.y;
+          let moved = false;
+
+          const onMove = (ev) => {
+            const dx = (ev.clientX - startX) / state.scale;
+            const dy = (ev.clientY - startY) / state.scale;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
+            node.x = Math.round(origX + dx);
+            node.y = Math.round(origY + dy);
+            el.style.left = `${node.x}px`;
+            el.style.top = `${node.y}px`;
+            renderEdges();
+          };
+
+          const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            if (!moved) {
+              selectPath(node.filePath, node.id);
+            }
+          };
+
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+        });
+
+        el.addEventListener("mouseenter", () => {
+          state.hoveredNodeId = node.id;
+          updateDiagramHighlights();
+        });
+
+        el.addEventListener("mouseleave", () => {
+          state.hoveredNodeId = null;
+          updateDiagramHighlights();
+        });
+
+        diagramStage.appendChild(el);
+        nodeElements.set(node.id, { node, el });
+      }
+
+      // 3. Создаём SVG-пути и подписи для рёбер
+      for (const edge of DIAGRAM_EDGES) {
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("class", `edge-path${edge.dashed ? " is-dashed" : ""}`);
+        path.setAttribute("marker-end", "url(#arrowDefault)");
+        edgesLayer.appendChild(path);
+
+        const label = document.createElement("div");
+        label.className = "edge-label-pill";
+        label.textContent = edge.label;
+        diagramStage.appendChild(label);
+
+        edgeElements.push({ edge, path, label });
+      }
+
+      renderEdges();
+      updateDiagramHighlights();
+    }
+
+    function getNodeRect(nodeId) {
+      const entry = nodeElements.get(nodeId);
+      if (!entry) return { x: 0, y: 0, w: 160, h: 56 };
+      const { node, el } = entry;
+      return { x: node.x, y: node.y, w: el.offsetWidth || 165, h: el.offsetHeight || 56 };
+    }
+
+    /**
+     * Строит ортогональный путь со скруглённым изгибом (в стиле GitDiagram).
+     */
+    function computeOrthogonalPath(a, b) {
+      const ax = a.x + a.w / 2;
+      const ay = a.y + a.h / 2;
+      const bx = b.x + b.w / 2;
+      const by = b.y + b.h / 2;
+
+      const vertical = Math.abs(by - ay) >= Math.abs(bx - ax) * 0.55;
+      let sx, sy, ex, ey, d, lx, ly;
+
+      if (vertical) {
+        const down = by >= ay;
+        sx = ax;
+        sy = down ? a.y + a.h : a.y;
+        ex = bx;
+        ey = down ? b.y : b.y + b.h;
+        const midY = Math.round((sy + ey) / 2);
+        d = `M ${sx} ${sy} L ${sx} ${midY} L ${ex} ${midY} L ${ex} ${ey}`;
+        lx = Math.round((sx + ex) / 2);
+        ly = midY;
+      } else {
+        const right = bx >= ax;
+        sx = right ? a.x + a.w : a.x;
+        sy = ay;
+        ex = right ? b.x : b.x + b.w;
+        ey = by;
+        const midX = Math.round((sx + ex) / 2);
+        d = `M ${sx} ${sy} L ${midX} ${sy} L ${midX} ${ey} L ${ex} ${ey}`;
+        lx = midX;
+        ly = Math.round((sy + ey) / 2);
+      }
+      return { d, lx, ly };
+    }
+
+    function renderEdges() {
+      for (const item of edgeElements) {
+        const a = getNodeRect(item.edge.from);
+        const b = getNodeRect(item.edge.to);
+        const { d, lx, ly } = computeOrthogonalPath(a, b);
+        item.path.setAttribute("d", d);
+        item.label.style.left = `${lx}px`;
+        item.label.style.top = `${ly}px`;
+      }
+    }
+
+    function updateDiagramHighlights() {
+      const focusId = state.hoveredNodeId || state.selectedNodeId;
+      const q = state.searchQuery.trim().toLowerCase();
+
+      // Группы
+      document.querySelectorAll(".diagram-group").forEach((g) => {
+        g.classList.toggle("is-selected", g.dataset.folderPath === state.selectedPath);
+      });
+
+      // Узлы
+      for (const [id, { node, el }] of nodeElements) {
+        const isSelected = node.filePath === state.selectedPath;
+        const isSearchHit = q.length > 0 && (node.title.toLowerCase().includes(q) || node.sub.toLowerCase().includes(q));
+        const isDimmed = q.length > 0 && !isSearchHit;
+
+        el.classList.toggle("is-selected", isSelected);
+        el.classList.toggle("is-search-hit", isSearchHit);
+        el.classList.toggle("is-dimmed", isDimmed);
+      }
+
+      // Рёбра
+      for (const { edge, path, label } of edgeElements) {
+        const related = focusId && (edge.from === focusId || edge.to === focusId);
+        const dimmed = Boolean(state.hoveredNodeId) && !related;
+        path.classList.toggle("is-highlighted", Boolean(related));
+        path.classList.toggle("is-dimmed", dimmed);
+        path.setAttribute("marker-end", related ? "url(#arrowActive)" : "url(#arrowDefault)");
+        label.classList.toggle("is-highlighted", Boolean(related));
+        label.classList.toggle("is-dimmed", dimmed);
+      }
+    }
+
+    // Панорамирование холста
+    canvasPanel.addEventListener("pointerdown", (e) => {
+      if (e.target.closest(".zoom-toolbar")) return;
+      if (e.button !== 0) return;
+      canvasPanel.classList.add("is-panning");
+      const startX = e.clientX - state.panX;
+      const startY = e.clientY - state.panY;
+
+      const onMove = (ev) => {
+        state.panX = ev.clientX - startX;
+        state.panY = ev.clientY - startY;
+        applyTransform();
+      };
+
+      const onUp = () => {
+        canvasPanel.classList.remove("is-panning");
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+
+    // Зум колесом мыши к курсору
+    canvasPanel.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = canvasPanel.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const nextScale = Math.max(0.35, Math.min(2.0, state.scale * factor));
+      const ratio = nextScale / state.scale;
+      state.panX = mx - (mx - state.panX) * ratio;
+      state.panY = my - (my - state.panY) * ratio;
+      state.scale = nextScale;
+      applyTransform();
+    }, { passive: false });
+
+    function fitDiagram() {
+      const rect = canvasPanel.getBoundingClientRect();
+      const scaleX = (rect.width - 40) / 1120;
+      const scaleY = (rect.height - 40) / 1010;
+      state.scale = Math.max(0.4, Math.min(1.1, Math.min(scaleX, scaleY)));
+      state.panX = Math.max(12, Math.round((rect.width - 1120 * state.scale) / 2));
+      state.panY = 18;
+      applyTransform();
+    }
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      state.scale = Math.min(2.0, state.scale + 0.12);
+      applyTransform();
+    });
+
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      state.scale = Math.max(0.35, state.scale - 0.12);
+      applyTransform();
+    });
+
+    document.getElementById("resetZoomBtn").addEventListener("click", () => {
+      state.scale = 1;
+      state.panX = 24;
+      state.panY = 16;
+      applyTransform();
+    });
+
+    document.getElementById("fitBtn").addEventListener("click", fitDiagram);
+
+    /* ==========================================================================
+       6. Инспектор справа: код файла / сводка группы-папки
+       ========================================================================== */
+    const breadcrumbEl = document.getElementById("breadcrumb");
+    const inspectorActionsEl = document.getElementById("inspectorActions");
+    const inspectorBodyEl = document.getElementById("inspectorBody");
+
+    function selectPath(path, nodeId) {
+      state.selectedPath = path;
+      if (nodeId !== undefined) {
+        state.selectedNodeId = nodeId;
+      } else {
+        const match = DIAGRAM_NODES.find((n) => n.filePath === path);
+        state.selectedNodeId = match ? match.id : null;
+      }
+      if (!state.inspectorOpen) {
+        setInspectorOpen(true);
+      }
+      updateDiagramHighlights();
+      renderInspector();
+    }
+
+    function renderBreadcrumb(path) {
+      const parts = path.split("/");
+      breadcrumbEl.innerHTML = "";
+      parts.forEach((part, idx) => {
+        const subPath = parts.slice(0, idx + 1).join("/");
+        const isLast = idx === parts.length - 1;
+        const span = document.createElement("span");
+        span.className = `crumb-item${isLast ? " is-current" : ""}`;
+        span.textContent = part;
+        if (!isLast) {
+          span.addEventListener("click", () => selectPath(subPath, null));
+        }
+        breadcrumbEl.appendChild(span);
+        if (!isLast) {
+          const sep = document.createElement("span");
+          sep.className = "crumb-sep";
+          sep.textContent = "/";
+          breadcrumbEl.appendChild(sep);
+        }
+      });
+    }
+
+    function copyTextWithFallback(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(text);
+      }
+      return new Promise((resolve, reject) => {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          document.body.removeChild(ta);
+        }
+      });
+    }
+
+    function renderFileInspector(fileNode) {
+      inspectorActionsEl.innerHTML = `
+        <span class="lang-pill">${fileNode.language.toUpperCase()} · ${fileNode._lines} строк</span>
+        <button id="copyCodeBtn" class="btn btn-copy" type="button">Копировать код</button>
+      `;
+
+      const copyBtn = document.getElementById("copyCodeBtn");
+      copyBtn.addEventListener("click", () => {
+        copyTextWithFallback(fileNode.content).then(() => {
+          copyBtn.textContent = "Скопировано ✓";
+          copyBtn.classList.add("is-copied");
+          setTimeout(() => {
+            copyBtn.textContent = "Копировать код";
+            copyBtn.classList.remove("is-copied");
+          }, 1600);
+        });
+      });
+
+      const lines = fileNode.content.split("\n");
+      const lineNumbers = lines.map((_, i) => String(i + 1)).join("\n");
+      const highlighted = highlightCode(fileNode.content, fileNode.language);
+
+      inspectorBodyEl.innerHTML = `
+        <div class="code-scroll">
+          <pre class="line-numbers" aria-hidden="true">${lineNumbers}</pre>
+          <pre class="code-pre"><code>${highlighted}</code></pre>
+        </div>
+      `;
+    }
+
+    function collectFolderFiles(folderNode, acc = []) {
+      for (const child of folderNode.children || []) {
+        if (child.type === "file") acc.push(child);
+        else collectFolderFiles(child, acc);
+      }
+      return acc;
+    }
+
+    function renderFolderInspector(folderNode) {
+      const files = collectFolderFiles(folderNode);
+      const totalLines = files.reduce((s, f) => s + f._lines, 0);
+
+      inspectorActionsEl.innerHTML = `<span class="lang-pill">FOLDER · ${files.length} файлов</span>`;
+
+      const relations = [];
+      for (const f of files) {
+        const imps = incomingDeps.get(f._path) || [];
+        if (imps.length > 0) relations.push({ file: f, imps });
+      }
+
+      const wrap = document.createElement("div");
+      wrap.className = "folder-summary";
+      wrap.innerHTML = `
+        <div class="summary-stats">
+          <div class="stat-card">
+            <div class="stat-label">Файлов в папке</div>
+            <div class="stat-value">${files.length}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Строк кода</div>
+            <div class="stat-value">${totalLines}</div>
+          </div>
+        </div>
+      `;
+
+      const filesSec = document.createElement("section");
+      filesSec.className = "summary-section";
+      filesSec.innerHTML = `<h3 class="section-title"><span>Файлы</span><span>${files.length}</span></h3>`;
+      for (const f of files) {
+        const row = document.createElement("div");
+        row.className = "summary-row";
+        row.innerHTML = `<span>${escapeHtml(f._path.slice(folderNode._path.length + 1))}</span><span>${f._lines} строк</span>`;
+        row.addEventListener("click", () => selectPath(f._path));
+        filesSec.appendChild(row);
+      }
+      wrap.appendChild(filesSec);
+
+      const depsSec = document.createElement("section");
+      depsSec.className = "summary-section";
+      depsSec.innerHTML = `<h3 class="section-title"><span>Дерево связей (import / from)</span><span>${relations.length}</span></h3>`;
+      if (relations.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.fontSize = "12px";
+        empty.style.color = "var(--text-muted)";
+        empty.textContent = "Входящих импортов не найдено.";
+        depsSec.appendChild(empty);
+      } else {
+        for (const { file, imps } of relations) {
+          const grp = document.createElement("div");
+          grp.className = "dep-group";
+          const target = document.createElement("div");
+          target.className = "dep-target";
+          target.textContent = file._path;
+          target.addEventListener("click", () => selectPath(file._path));
+          grp.appendChild(target);
+
+          imps.forEach((imp, idx) => {
+            const branch = idx === imps.length - 1 ? "└── " : "├── ";
+            const line = document.createElement("div");
+            line.className = "dep-importer";
+            line.textContent = `${branch}${imp.importerPath} (${imp.specifier})`;
+            line.addEventListener("click", () => selectPath(imp.importerPath));
+            grp.appendChild(line);
+          });
+          depsSec.appendChild(grp);
+        }
+      }
+      wrap.appendChild(depsSec);
+
+      inspectorBodyEl.innerHTML = "";
+      inspectorBodyEl.appendChild(wrap);
+    }
+
+    function renderInspector() {
+      const node = nodeByPath.get(state.selectedPath) || PROJECT_TREE;
+      renderBreadcrumb(node._path);
+      if (node.type === "file") renderFileInspector(node);
+      else renderFolderInspector(node);
+    }
+
+    /* ==========================================================================
+       7. Управление темой, поиском и панелью инспектора
+       ========================================================================== */
+    const workspaceEl = document.getElementById("workspace");
+    const toggleInspectorBtn = document.getElementById("toggleInspectorBtn");
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+
+    function setInspectorOpen(open) {
+      state.inspectorOpen = open;
+      workspaceEl.classList.toggle("inspector-collapsed", !open);
+      toggleInspectorBtn.textContent = open ? "Скрыть код" : "Показать код";
+      setTimeout(fitDiagram, 30);
+    }
+
+    toggleInspectorBtn.addEventListener("click", () => setInspectorOpen(!state.inspectorOpen));
+
+    themeToggleBtn.addEventListener("click", () => {
+      const html = document.documentElement;
+      const next = html.dataset.theme === "light" ? "dark" : "light";
+      html.dataset.theme = next;
+      themeToggleBtn.textContent = next === "light" ? "Тёмная тема" : "Светлая тема";
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      updateDiagramHighlights();
+    });
+
+    /* ==========================================================================
+       8. Инициализация
+       ========================================================================== */
+    const totalLines = allFiles.reduce((s, f) => s + f._lines, 0);
+    document.getElementById("globalStatsPill").textContent = `${allFiles.length} файлов · ${totalLines} строк`;
+
+    buildDiagram();
+    renderInspector();
+    fitDiagram();
+  </script>
+</body>
+</html>

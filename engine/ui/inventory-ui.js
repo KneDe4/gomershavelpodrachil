@@ -235,14 +235,101 @@ export class InventoryUI {
                     ctx.renderInvStorage();
                     ctx.renderHotbar();
                 };
+                ctx.invItemActionsEl = document.getElementById('inv-item-actions');
+                ctx.hideInvItemActions = () => {
+                    ctx.invItemActionsEl?.classList.add('hidden');
+                };
+                ctx.showInvItemActions = (anchorEl, area, idx) => {
+                    const entry = ctx.getSlotEntry(area, idx);
+                    const menu = ctx.invItemActionsEl;
+                    if (!entry || !menu) return;
+                    const def = ctx.BLOCK_TYPES[entry.id];
+                    menu.innerHTML = '';
+                    const title = document.createElement('div');
+                    title.className = 'px-2 py-1 text-[10px] font-bold text-slate-300 border-b border-white/10 truncate';
+                    title.textContent = `${def ? def.name : entry.id} ×${entry.count}`;
+                    menu.appendChild(title);
+
+                    const addActionBtn = (label, cls, onClick) => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = `mc-btn w-full h-7 px-2 rounded-lg text-[11px] font-semibold justify-start gap-1.5 ${cls}`;
+                        b.textContent = label;
+                        b.onclick = (ev) => {
+                            ev.stopPropagation();
+                            ctx.hideInvItemActions();
+                            onClick();
+                        };
+                        menu.appendChild(b);
+                    };
+
+                    if (entry.id === 'white_powder') {
+                        addActionBtn('✨ Съесть', '!border-fuchsia-400/50 text-fuchsia-200', () => {
+                            const cur = ctx.getSlotEntry(area, idx);
+                            if (!cur || cur.id !== 'white_powder') return;
+                            const rem = cur.count - 1;
+                            ctx.setSlotEntry(area, idx, rem > 0 ? { id: 'white_powder', count: rem } : null);
+                            if (typeof ctx.activateWhitePowderEffect === 'function') ctx.activateWhitePowderEffect();
+                            ctx.renderInvStorage?.();
+                            ctx.renderHotbar?.();
+                            if (ctx.brewModal && !ctx.brewModal.classList.contains('hidden') && typeof ctx.renderBrewModal === 'function') ctx.renderBrewModal();
+                        });
+                    }
+                    if (entry.count > 1) {
+                        addActionBtn('➗ Разделить', 'text-amber-200', () => {
+                            if (ctx.brewModal && !ctx.brewModal.classList.contains('hidden')) {
+                                // Быстрое деление пополам в свободный слот, если открыта варочная стойка
+                                const half = Math.floor(entry.count / 2);
+                                const emptyIdx = ctx.invStorage.findIndex((s) => !s);
+                                if (emptyIdx >= 0 && half > 0) {
+                                    ctx.setSlotEntry(area, idx, { id: entry.id, count: entry.count - half });
+                                    ctx.setSlotEntry('storage', emptyIdx, { id: entry.id, count: half });
+                                    ctx.renderInvStorage?.();
+                                    ctx.renderHotbar?.();
+                                    ctx.renderBrewModal?.();
+                                }
+                            } else {
+                                ctx.showSplitBar(area, idx);
+                            }
+                        });
+                    }
+                    addActionBtn('🗑 Выбросить 1', 'text-rose-200', () => {
+                        const cur = ctx.getSlotEntry(area, idx);
+                        if (!cur) return;
+                        const rem = cur.count - 1;
+                        ctx.setSlotEntry(area, idx, rem > 0 ? { id: cur.id, count: rem } : null);
+                        ctx.renderInvStorage?.();
+                        ctx.renderHotbar?.();
+                        if (ctx.brewModal && !ctx.brewModal.classList.contains('hidden') && typeof ctx.renderBrewModal === 'function') ctx.renderBrewModal();
+                    });
+
+                    menu.classList.remove('hidden');
+                    const rect = anchorEl.getBoundingClientRect();
+                    const mw = 160;
+                    const mh = menu.offsetHeight || 110;
+                    const left = Math.max(8, Math.min(window.innerWidth - mw - 8, rect.left));
+                    const top = rect.top - mh - 6 >= 8 ? rect.top - mh - 6 : Math.min(window.innerHeight - mh - 8, rect.bottom + 6);
+                    menu.style.left = `${left}px`;
+                    menu.style.top = `${top}px`;
+                };
+                document.addEventListener('pointerdown', (e) => {
+                    if (ctx.invItemActionsEl && !ctx.invItemActionsEl.classList.contains('hidden') && !ctx.invItemActionsEl.contains(e.target)) {
+                        ctx.hideInvItemActions();
+                    }
+                });
                 ctx.bindInvSlotEvents = (el, area, idx) => {
                     el.addEventListener('pointerdown', () => {
                         ctx.invLongPressTriggered = false;
                         clearTimeout(ctx.invLongPressTimer);
                         ctx.invLongPressTimer = setTimeout(() => {
                             ctx.invLongPressTriggered = true;
-                            ctx.showSplitBar(area, idx);
-                        }, 420);
+                            ctx.showInvItemActions(el, area, idx);
+                        }, 380);
+                    });
+                    el.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        ctx.showInvItemActions(el, area, idx);
                     });
                     const clearLP = () => clearTimeout(ctx.invLongPressTimer);
                     el.addEventListener('pointerup', clearLP);
@@ -251,6 +338,7 @@ export class InventoryUI {
                     el.addEventListener('click', (e) => {
                         e.stopPropagation();
                         if (ctx.invLongPressTriggered) { ctx.invLongPressTriggered = false; return; }
+                        ctx.hideInvItemActions();
                         ctx.handleInvSlotTap(area, idx);
                     });
                 };
@@ -291,7 +379,9 @@ export class InventoryUI {
                     ctx.settingsModal.classList.add('hidden');
                     ctx.settingsModal.style.display = 'none';
                     if (ctx.brewModal) ctx.brewModal.classList.add('hidden');
+                    if (ctx.grinderModal) ctx.grinderModal.classList.add('hidden');
                     if (ctx.girlsModal) ctx.girlsModal.classList.add('hidden');
+                    if (typeof ctx.hideInvItemActions === 'function') ctx.hideInvItemActions();
                 }
 
                 ctx.openModal = function openModal(el) {

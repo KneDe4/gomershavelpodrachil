@@ -221,7 +221,8 @@ export class InteractionSystem {
                             ctx.strokeClimaxTimer = 2.6;
                             ctx.spawnConfettiBurst(65);
                             ctx.spawnHeavySnowInFront(10, 5);
-                            if (typeof ctx.playRandomShakeAudio === 'function') ctx.playRandomShakeAudio();
+                            if (typeof window.playClimaxFinishSound === 'function') window.playClimaxFinishSound();
+                            else if (typeof ctx.playRandomShakeAudio === 'function') ctx.playRandomShakeAudio();
                             ctx.showToast('❄️🎉 3.1x! Конфетти и море снега!');
                         } else if (inGreenZone && rightButton) {
                             ctx.spawnConfettiBurst(35);

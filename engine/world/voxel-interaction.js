@@ -48,11 +48,22 @@ export class VoxelInteraction {
                     const hit = ctx.raycastVoxel(5.5);
                     if (hit && hit.by > -27 && hit.type !== 'bedrock' && !(ctx.BLOCK_TYPES[hit.type] && ctx.BLOCK_TYPES[hit.type].unbreakable)) {
                         const brokenType = hit.type;
-                        ctx.removeBlockData(hit.bx, hit.by, hit.bz);
-                        if (brokenType && ctx.BLOCK_TYPES[brokenType] && typeof ctx.addItemToInventory === 'function') {
-                            ctx.addItemToInventory(brokenType, 1);
+                        if (brokenType === 'gold_ore') {
+                            ctx.removeBlockData(hit.bx, hit.by, hit.bz);
+                            ctx.showToast('🧨 Золотую руду можно добыть только взрывом динамита!');
+                            return;
                         }
-                        if (brokenType === 'herb_plant') ctx.showToast('Собрана лунная трава.');
+                        ctx.removeBlockData(hit.bx, hit.by, hit.bz);
+                        if (brokenType === 'herb_sprout_1' || brokenType === 'herb_sprout_2') {
+                            ctx.addItemToInventory?.('herb_seed', 1);
+                            ctx.showToast('Собрано семя лунной травы.');
+                        } else if (brokenType && ctx.BLOCK_TYPES[brokenType] && typeof ctx.addItemToInventory === 'function') {
+                            ctx.addItemToInventory(brokenType, 1);
+                            if (brokenType === 'herb_plant') {
+                                ctx.addItemToInventory('herb_seed', Math.random() < 0.45 ? 2 : 1);
+                                ctx.showToast('Собрана лунная трава и семена!');
+                            }
+                        }
                     }
                 }
 
@@ -97,11 +108,48 @@ export class VoxelInteraction {
                         ctx.drinkWhitePowder();
                         return;
                     }
-                    if (itemId === 'herb_plant' || itemId === 'brewing_stand') {
+                    if (itemId === 'herb_plant' || itemId === 'brewing_stand' || itemId === 'grinder') {
                         if (hit) {
                             ctx.setBlockData(hit.px, hit.py, hit.pz, itemId);
                             consumeActiveSlot();
                         }
+                        return;
+                    }
+                    if (itemId === 'herb_seed') {
+                        if (!hit) return;
+                        if (hit.type === 'grow_soil') {
+                            ctx.showToast('❄️ Сначала полей почву из снегомёта!');
+                            return;
+                        }
+                        if (hit.type !== 'wet_grow_soil') {
+                            ctx.showToast('🌱 Семя можно посадить только на увлажнённую Спец. почву!');
+                            return;
+                        }
+                        if (ctx.worldMap.get(ctx.keyOf(hit.bx, hit.by + 1, hit.bz))) return;
+                        let hasLamp = false;
+                        for (let dx = -4; dx <= 4 && !hasLamp; dx++) {
+                            for (let dz = -4; dz <= 4 && !hasLamp; dz++) {
+                                for (let dy = -1; dy <= 6; dy++) {
+                                    if (ctx.worldMap.get(ctx.keyOf(hit.bx + dx, hit.by + 1 + dy, hit.bz + dz)) === 'grow_lamp') {
+                                        hasLamp = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (!hasLamp) {
+                            ctx.showToast('💡 Поставь сверху/рядом Фитолампу для роста!');
+                            return;
+                        }
+                        ctx.setBlockData(hit.bx, hit.by + 1, hit.bz, 'herb_sprout_1');
+                        if (!ctx.growingHerbs) ctx.growingHerbs = new Map();
+                        ctx.growingHerbs.set(ctx.keyOf(hit.bx, hit.by + 1, hit.bz), {
+                            x: hit.bx, y: hit.by + 1, z: hit.bz,
+                            plantedAt: performance.now(),
+                            stage: 1
+                        });
+                        consumeActiveSlot();
+                        ctx.showToast('🌱 Семя посажено! Скоро вырастет трава.');
                         return;
                     }
 
